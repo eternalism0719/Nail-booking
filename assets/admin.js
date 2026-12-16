@@ -107,6 +107,14 @@
   function getChoiceIndexFor(record) {
     var map = getConfirmedChoicesMap();
     if (map[record.id] != null) return Number(map[record.id]) || 0;
+    if (record.confirmed_date && record.confirmed_time) {
+      var choices = getChoicesArray(record);
+      for (var i = 0; i < choices.length; i++) {
+        if (choices[i].date === record.confirmed_date && choices[i].time === record.confirmed_time) {
+          return i;
+        }
+      }
+    }
     return 0;
   }
 
@@ -125,6 +133,9 @@
   }
 
   function getActiveSlot(record) {
+    if ((record.status === "已確認" || record.status === "已完成") && record.confirmed_date && record.confirmed_time) {
+      return { date: record.confirmed_date, time: record.confirmed_time };
+    }
     var choices = getChoicesArray(record);
     var idx = getChoiceIndexFor(record);
     var chosen = choices[idx];
@@ -497,11 +508,141 @@
     document.body.appendChild(overlay);
   }
 
-  function updateRecordStatus(record, newStatus) {
+  function openConfirmSlotModal(record, onConfirm, onCancel) {
+    var backdrop = document.getElementById("confirmSlotBackdrop");
+    var modal = document.getElementById("confirmSlotModal");
+    var sub = document.getElementById("confirmSlotSub");
+    var listEl = document.getElementById("confirmSlotList");
+    var mailNote = document.getElementById("confirmSlotMailNote");
+    var cancelBtn = document.getElementById("confirmSlotCancelBtn");
+    var okBtn = document.getElementById("confirmSlotOkBtn");
+
+    var choices = getChoicesArray(record).filter(function (c) { return c.date && c.time; });
+    if (!choices.length) {
+      showAlertModal(
+        "希望日時がありません / No Time Slot",
+        "この予約には確定できる希望日時が登録されていません。"
+      );
+      if (onCancel) onCancel();
+      return;
+    }
+
+    sub.textContent = (record.name || "お客様") + " 様の確定日時をお選びください。";
+    listEl.innerHTML = "";
+
+    var defaultIdx = 0;
+    var currentChoiceIdx = getChoiceIndexFor(record);
+    var fullChoices = getChoicesArray(record);
+    var preChosen = fullChoices[currentChoiceIdx];
+    choices.forEach(function (c, i) {
+      if (preChosen && c.date === preChosen.date && c.time === preChosen.time) {
+        defaultIdx = i;
+      }
+    });
+
+    var selectedIdx = -1;
+    var optionMeta = choices.map(function (c, i) {
+      var conflict = findConfirmedBookingsOn(c.date, c.time).filter(function (r) {
+        return r.id !== record.id;
+      });
+      var closed = closedDatesCopyHas(c.date) || isSlotClosed(c.date, c.time);
+      var disabled = conflict.length > 0 || closed;
+      if (!disabled && (selectedIdx === -1 || i === defaultIdx)) {
+        selectedIdx = i;
+      }
+      return { choice: c, conflict: conflict, closed: closed, disabled: disabled };
+    });
+
+    function renderOptions() {
+      listEl.innerHTML = "";
+      optionMeta.forEach(function (item, idx) {
+        var label = document.createElement("label");
+        label.className = "confirm-slot-option";
+        if (idx === selectedIdx) label.classList.add("is-selected");
+        if (item.disabled) label.classList.add("is-disabled");
+
+        var left = document.createElement("span");
+        left.className = "confirm-slot-option-left";
+        var radio = document.createElement("input");
+        radio.type = "radio";
+        radio.name = "confirmSlotRadio";
+        radio.value = String(idx);
+        radio.checked = idx === selectedIdx;
+        radio.disabled = item.disabled;
+        radio.addEventListener("change", function () {
+          selectedIdx = idx;
+          renderOptions();
+        });
+        left.appendChild(radio);
+
+        var text = document.createElement("span");
+        text.textContent = "第" + (idx + 1) + "希望：" + NB.formatDate(item.choice.date) + " " + item.choice.time;
+        left.appendChild(text);
+        label.appendChild(left);
+
+        if (item.conflict.length) {
+          var tag = document.createElement("span");
+          tag.className = "confirm-slot-option-tag";
+          tag.textContent = "満席 / Booked";
+          label.appendChild(tag);
+        } else if (item.closed) {
+          var ctag = document.createElement("span");
+          ctag.className = "confirm-slot-option-tag";
+          ctag.textContent = "休業 / Closed";
+          label.appendChild(ctag);
+        }
+
+        listEl.appendChild(label);
+      });
+    }
+
+    renderOptions();
+    okBtn.disabled = selectedIdx === -1;
+
+    if (!record.customer_email) {
+      mailNote.textContent = "メールアドレス未登録のため、確定メールは送信されません。 / No email address; confirmation mail will not be sent.";
+    } else if (record.notified_at) {
+      mailNote.textContent = "確認メール送信済みです。前回と異なる日時を選んだ場合のみ再送信されます。 / Already notified; re-sends only if date/time changes.";
+    } else {
+      mailNote.textContent = "確定するとお客様へ予約確定メールが自動送信されます。 / A confirmation email will be sent to the guest.";
+    }
+
+    function cleanup() {
+      backdrop.hidden = true;
+      modal.hidden = true;
+      okBtn.removeEventListener("click", handleOk);
+      cancelBtn.removeEventListener("click", handleCancel);
+      backdrop.removeEventListener("click", handleCancel);
+      document.removeEventListener("keydown", handleKey);
+    }
+    function handleOk() {
+      if (selectedIdx === -1) return;
+      var chosen = optionMeta[selectedIdx].choice;
+      cleanup();
+      onConfirm(chosen);
+    }
+    function handleCancel() {
+      cleanup();
+      if (onCancel) onCancel();
+    }
+    function handleKey(e) {
+      if (e.key === "Escape") handleCancel();
+    }
+
+    okBtn.addEventListener("click", handleOk);
+    cancelBtn.addEventListener("click", handleCancel);
+    backdrop.addEventListener("click", handleCancel);
+    document.addEventListener("keydown", handleKey);
+
+    backdrop.hidden = false;
+    modal.hidden = false;
+  }
+
+  function updateRecordStatus(record, newStatus, explicitSlot) {
     var all = NB.getRecords();
     var target = all.find(function (r) { return r.id === record.id; });
     if (!target) return;
-    var active = getActiveSlot(target);
+    var active = explicitSlot || getActiveSlot(target);
 
     if (newStatus === "已確認" && active.date && active.time) {
       var conflict = findConfirmedBookingsOn(active.date, active.time).filter(function (r) {
@@ -526,19 +667,47 @@
       }
     }
 
+    var prevConfirmedDate = target.confirmed_date || "";
+    var prevConfirmedTime = target.confirmed_time || "";
+    var prevNotifiedAt = target.notified_at || "";
+
     target.status = newStatus;
+    if (newStatus === "已確認" && active.date && active.time) {
+      target.confirmed_date = active.date;
+      target.confirmed_time = active.time;
+      var fullChoices = getChoicesArray(target);
+      for (var ci = 0; ci < fullChoices.length; ci++) {
+        if (fullChoices[ci].date === active.date && fullChoices[ci].time === active.time) {
+          setChoiceIndexFor(target.id, ci);
+          break;
+        }
+      }
+    }
+
+    var shouldSendConfirmMail = newStatus === "已確認" &&
+      Boolean(target.customer_email) &&
+      (!prevNotifiedAt || prevConfirmedDate !== target.confirmed_date || prevConfirmedTime !== target.confirmed_time);
+
+    if (shouldSendConfirmMail) {
+      target.notified_at = new Date().toISOString();
+    }
+
     NB.saveRecords(all);
     recomputeBookedSlots();
     renderRecords();
     renderCalendar();
     renderDayPanel();
 
+    var okMsg = shouldSendConfirmMail
+      ? "予約を確定し、確認メールを送信しました。 / Confirmed & confirmation email sent."
+      : "ステータスを更新してクラウドに同期しました。 / Synced.";
+
     syncActionToCloud("update_status", {
       id: target.id,
       status: newStatus,
-      confirmed_date: active.date,
-      confirmed_time: active.time
-    }, "ステータスを更新してクラウドに同期しました。 / Synced.");
+      confirmed_date: target.confirmed_date || "",
+      confirmed_time: target.confirmed_time || ""
+    }, okMsg);
     autoSyncLocksToGithub();
   }
 
@@ -661,6 +830,12 @@
       badge.className = "badge badge-done";
       badge.textContent = STATUS_LABEL["已完成"];
       title.appendChild(badge);
+      if (record.notified_at) {
+        var notifiedPastBadge = document.createElement("span");
+        notifiedPastBadge.className = "badge badge-notified";
+        notifiedPastBadge.textContent = "確認メール送信済み / Notified";
+        title.appendChild(notifiedPastBadge);
+      }
       main.appendChild(title);
 
       var slot = getActiveSlot(record);
@@ -690,7 +865,15 @@
         select.appendChild(opt);
       });
       select.addEventListener("change", function () {
-        updateRecordStatus(record, select.value);
+        if (select.value === "已確認") {
+          openConfirmSlotModal(record, function (chosenSlot) {
+            updateRecordStatus(record, "已確認", chosenSlot);
+          }, function () {
+            select.value = record.status;
+          });
+        } else {
+          updateRecordStatus(record, select.value);
+        }
       });
       actions.appendChild(select);
 
@@ -763,6 +946,12 @@
         overdueBadge.textContent = "予約時間経過 (JST) / Past due";
         title.appendChild(overdueBadge);
       }
+      if (record.notified_at) {
+        var notifiedBadge = document.createElement("span");
+        notifiedBadge.className = "badge badge-notified";
+        notifiedBadge.textContent = "確認メール送信済み / Notified";
+        title.appendChild(notifiedBadge);
+      }
       main.appendChild(title);
 
       var meta = document.createElement("div");
@@ -771,6 +960,13 @@
         (record.service || "") + "・" + NB.formatPrice(record.price_jpy) +
         (record.customer_email ? "・" + record.customer_email : "");
       main.appendChild(meta);
+
+      if (record.confirmed_date && record.confirmed_time) {
+        var confirmedTag = document.createElement("div");
+        confirmedTag.className = "confirmed-slot-tag";
+        confirmedTag.textContent = "確定日時：" + NB.formatDate(record.confirmed_date) + " " + record.confirmed_time;
+        main.appendChild(confirmedTag);
+      }
 
       // 3 個希望時間選項（可點選決定要確認哪一個時段）
       var choices = getChoicesArray(record);
@@ -795,7 +991,7 @@
           radio.addEventListener("change", function () {
             setChoiceIndexFor(record.id, idx);
             if (record.status === "已確認") {
-              updateRecordStatus(record, "已確認");
+              updateRecordStatus(record, "已確認", { date: c.date, time: c.time });
             } else {
               renderRecords();
             }
@@ -850,7 +1046,9 @@
         confirmBtn.className = "small confirm-btn";
         confirmBtn.textContent = "この日時で確定 / Confirm";
         confirmBtn.addEventListener("click", function () {
-          updateRecordStatus(record, "已確認");
+          openConfirmSlotModal(record, function (chosenSlot) {
+            updateRecordStatus(record, "已確認", chosenSlot);
+          });
         });
         actions.appendChild(confirmBtn);
       } else if (record.status === "已確認" && isPastInJst(record)) {
@@ -873,7 +1071,15 @@
         select.appendChild(opt);
       });
       select.addEventListener("change", function () {
-        updateRecordStatus(record, select.value);
+        if (select.value === "已確認") {
+          openConfirmSlotModal(record, function (chosenSlot) {
+            updateRecordStatus(record, "已確認", chosenSlot);
+          }, function () {
+            select.value = record.status;
+          });
+        } else {
+          updateRecordStatus(record, select.value);
+        }
       });
       actions.appendChild(select);
 
@@ -915,7 +1121,7 @@
     var headers = ["id", "name", "service", "price_jpy", "preferred_date",
       "preferred_time", "status", "submitted_at", "customer_email",
       "preferred_date_2", "preferred_time_2", "preferred_date_3",
-      "preferred_time_3", "note"];
+      "preferred_time_3", "note", "confirmed_date", "confirmed_time", "notified_at"];
     var lines = [headers.join(",")];
     sortedRecords().forEach(function (r) {
       lines.push(headers.map(function (h) { return csvEscape(r[h]); }).join(","));
@@ -929,7 +1135,8 @@
         "id", "name", "service", "price_jpy", "preferred_date", "preferred_time",
         "status", "submitted_at", "customer_email",
         "preferred_date_2", "preferred_time_2",
-        "preferred_date_3", "preferred_time_3", "note"
+        "preferred_date_3", "preferred_time_3", "note",
+        "confirmed_date", "confirmed_time", "notified_at"
       ];
       var obj = {};
       cols.forEach(function (c, i) { obj[c] = raw[i]; });
@@ -965,6 +1172,9 @@
       preferred_date_3: fixDate(raw.preferred_date_3),
       preferred_time_3: fixTime(raw.preferred_time_3),
       note: raw.note || raw["備註"] || "",
+      confirmed_date: fixDate(raw.confirmed_date),
+      confirmed_time: fixTime(raw.confirmed_time),
+      notified_at: raw.notified_at || "",
       image_data_url: raw.image_data_url || ""
     };
   }

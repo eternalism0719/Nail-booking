@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ja">
+<body style="margin:0;padding:0;background-color:#faf3f0;font-family:'Hiragino Kaku Gothic ProN','Hiragino Sans','Yu Gothic','Meiryo',sans-serif;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#faf3f0;padding:32px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background-color:#ffffff;border-radius:20px;overflow:hidden;box-shadow:0 4px 24px rgba(180,120,110,0.12);">
+          <tr>
+            <td style="background:linear-gradient(135deg,#f6c9c0,#eeb4ac);padding:36px 40px 28px;text-align:center;">
+              <div style="font-size:34px;line-height:1;">💅</div>
+              <h1 style="margin:14px 0 6px;font-size:22px;color:#5b3a36;letter-spacing:2px;">ご予約が確定しました</h1>
+              <p style="margin:0;font-size:12px;color:#8a5f58;letter-spacing:1px;">Booking Confirmed</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:32px 40px 8px;">
+              <p style="margin:0 0 20px;font-size:15px;line-height:1.8;color:#4a3a37;">
+                {{2.name}} 様<br><br>
+                いつも「イツコ’s nail」をご利用いただきありがとうございます。<br>
+                下記の日時にてご予約が確定いたしましたのでお知らせいたします。
+              </p>
+
+              <!-- 確定日時ハイライト -->
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:20px;background:linear-gradient(135deg,#fdf0ec,#fae3dd);border:2px solid #e5a99f;border-radius:14px;">
+                <tr>
+                  <td style="padding:18px 20px;text-align:center;">
+                    <p style="margin:0 0 6px;font-size:12px;color:#9b5f56;letter-spacing:2px;font-weight:bold;">確定日時 / CONFIRMED DATE &amp; TIME</p>
+                    <p style="margin:0;font-size:22px;color:#5b3a36;font-weight:bold;letter-spacing:1px;">{{1.confirmed_date}} {{1.confirmed_time}}</p>
+                  </td>
+                </tr>
+              </table>
+
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#fdf7f4;border:1px solid #f3e0d9;border-radius:14px;">
+                <tr>
+                  <td style="padding:14px 20px;border-bottom:1px solid #f3e0d9;font-size:13px;color:#a07a72;width:120px;">お名前</td>
+                  <td style="padding:14px 20px;border-bottom:1px solid #f3e0d9;font-size:15px;color:#4a3a37;font-weight:bold;">{{2.name}} 様</td>
+                </tr>
+                <tr>
+                  <td style="padding:14px 20px;border-bottom:1px solid #f3e0d9;font-size:13px;color:#a07a72;">メニュー</td>
+                  <td style="padding:14px 20px;border-bottom:1px solid #f3e0d9;font-size:15px;color:#4a3a37;font-weight:bold;">{{2.service}}</td>
+                </tr>
+                <tr>
+                  <td style="padding:14px 20px;border-bottom:1px solid #f3e0d9;font-size:13px;color:#a07a72;">金額</td>
+                  <td style="padding:14px 20px;border-bottom:1px solid #f3e0d9;font-size:15px;color:#c46a5e;font-weight:bold;">¥{{2.price_jpy}}</td>
+                </tr>
+                <tr>
+                  <td style="padding:14px 20px;font-size:13px;color:#a07a72;">備考</td>
+                  <td style="padding:14px 20px;font-size:14px;color:#4a3a37;">{{2.note}}</td>
+                </tr>
+              </table>
+
+              <p style="margin:20px 0 0;font-size:13px;line-height:1.8;color:#8a736d;">
+                予約番号：{{1.id}}<br>
+                日時の変更やキャンセルをご希望の場合は、このメールへそのままご返信にてご連絡ください。
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:24px 40px 32px;text-align:center;">
+              <p style="margin:0;font-size:12px;color:#c4a49c;letter-spacing:1px;">当日お会いできるのを楽しみにしております ♡</p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

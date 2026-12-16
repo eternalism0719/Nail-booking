@@ -1,5 +1,24 @@
 # Changelog
 
+## v1.8.0 (2026-12-16) 實作預約確認信流程與全 Email 模板日文化
+
+- **問題**：
+  1. 管理頁切換為「已確認」時未明確跳出希望日時選擇視窗，且系統未記錄 `confirmed_date`、`confirmed_time`、`notified_at` 三欄以防止重複寄信。
+  2. `email-templates/` 內的確認信與店家通知信仍為繁體中文，且缺少「預約已確認」正式確認信模板。
+- **改動內容**：
+  1. 擴充 `admin.html`、`assets/styles.css` 與 `assets/admin.js`：支援 `confirmed_date`、`confirmed_time`、`notified_at` 欄位正規化、CSV 匯出、鎖定時段計算、狀態改為「已確認」時跳出確定日時選擇視窗、卡片顯示確定日時與「確認メール送信済み / Notified」標記，以及防重寄提示。
+  2. 將 `email-templates/customer-confirmation.html` 與 `email-templates/shop-notification.html` 全面改寫為日文內容。
+  3. 新增日文版預約已確認信模板 `email-templates/booking-confirmed.html`。
+- **改動程式碼**：
+  - `admin.html`：新增 `#confirmSlotBackdrop` / `#confirmSlotModal` 確定日時選擇對話框。
+  - `assets/styles.css`：新增 `.badge-notified`、`.confirmed-slot-tag`、`.confirm-slot-list`、`.confirm-slot-option` 等樣式。
+  - `assets/admin.js`：擴充 `getChoiceIndexFor()`、`getActiveSlot()`、`normalizeRecord()`、`exportCsv`、新增 `openConfirmSlotModal()`，並更新 `updateRecordStatus(record, newStatus, explicitSlot)` 與卡片渲染邏輯。
+  - `email-templates/customer-confirmation.html`：改寫為日文預約申請受理通知信。
+  - `email-templates/shop-notification.html`：改寫為日文新預約通知信。
+  - `email-templates/booking-confirmed.html`：新增日文預約確定通知信模板。
+
+---
+
 ## v1.7.1 (2026-12-16) 修正店名開頭多餘字元與移除管理頁登出按鈕
 
 - **問題**：

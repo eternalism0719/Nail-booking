@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
-<body style="margin:0;padding:0;background-color:#faf3f0;font-family:'Hiragino Sans','Noto Sans TC',Arial,sans-serif;">
+<html lang="ja">
+<body style="margin:0;padding:0;background-color:#faf3f0;font-family:'Hiragino Kaku Gothic ProN','Hiragino Sans','Yu Gothic','Meiryo',sans-serif;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#faf3f0;padding:32px 16px;">
     <tr>
       <td align="center">
@@ -8,51 +8,52 @@
           <tr>
             <td style="background:linear-gradient(135deg,#f6c9c0,#eeb4ac);padding:36px 40px 28px;text-align:center;">
               <div style="font-size:34px;line-height:1;">💅</div>
-              <h1 style="margin:14px 0 6px;font-size:22px;color:#5b3a36;letter-spacing:2px;">預約申請已收到</h1>
-              <p style="margin:0;font-size:13px;color:#8a5f58;letter-spacing:1px;">ご予約ありがとうございます</p>
+              <h1 style="margin:14px 0 6px;font-size:22px;color:#5b3a36;letter-spacing:2px;">ご予約リクエストを受け付けました</h1>
+              <p style="margin:0;font-size:12px;color:#8a5f58;letter-spacing:1px;">Booking Request Received</p>
             </td>
           </tr>
           <tr>
             <td style="padding:32px 40px 8px;">
               <p style="margin:0 0 20px;font-size:15px;line-height:1.8;color:#4a3a37;">
-                {{1.name}} 您好，感謝您的預約申請。<br>
-                以下是您填寫的內容，店家會從三個希望時間中確認一個，再與您聯繫。
+                {{1.name}} 様<br><br>
+                このたびは「イツコ’s nail」へのご予約リクエストをいただき、誠にありがとうございます。<br>
+                以下の内容でお受けいたしました。ご希望の3つの候補日時より確認のうえ、改めて確定メールをお送りいたします。
               </p>
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#fdf7f4;border:1px solid #f3e0d9;border-radius:14px;">
                 <tr>
-                  <td style="padding:14px 20px;border-bottom:1px solid #f3e0d9;font-size:13px;color:#a07a72;width:110px;">美甲服務</td>
+                  <td style="padding:14px 20px;border-bottom:1px solid #f3e0d9;font-size:13px;color:#a07a72;width:120px;">メニュー</td>
                   <td style="padding:14px 20px;border-bottom:1px solid #f3e0d9;font-size:15px;color:#4a3a37;font-weight:bold;">{{1.service}}</td>
                 </tr>
                 <tr>
-                  <td style="padding:14px 20px;border-bottom:1px solid #f3e0d9;font-size:13px;color:#a07a72;">自訂金額</td>
+                  <td style="padding:14px 20px;border-bottom:1px solid #f3e0d9;font-size:13px;color:#a07a72;">ご希望金額</td>
                   <td style="padding:14px 20px;border-bottom:1px solid #f3e0d9;font-size:15px;color:#c46a5e;font-weight:bold;">¥{{1.price_jpy}}</td>
                 </tr>
                 <tr>
-                  <td style="padding:14px 20px;border-bottom:1px solid #f3e0d9;font-size:13px;color:#a07a72;">第一希望</td>
+                  <td style="padding:14px 20px;border-bottom:1px solid #f3e0d9;font-size:13px;color:#a07a72;">第1希望</td>
                   <td style="padding:14px 20px;border-bottom:1px solid #f3e0d9;font-size:15px;color:#4a3a37;">{{1.preferred_date}} {{1.preferred_time}}</td>
                 </tr>
                 <tr>
-                  <td style="padding:14px 20px;border-bottom:1px solid #f3e0d9;font-size:13px;color:#a07a72;">第二希望</td>
+                  <td style="padding:14px 20px;border-bottom:1px solid #f3e0d9;font-size:13px;color:#a07a72;">第2希望</td>
                   <td style="padding:14px 20px;border-bottom:1px solid #f3e0d9;font-size:15px;color:#4a3a37;">{{1.preferred_date_2}} {{1.preferred_time_2}}</td>
                 </tr>
                 <tr>
-                  <td style="padding:14px 20px;border-bottom:1px solid #f3e0d9;font-size:13px;color:#a07a72;">第三希望</td>
+                  <td style="padding:14px 20px;border-bottom:1px solid #f3e0d9;font-size:13px;color:#a07a72;">第3希望</td>
                   <td style="padding:14px 20px;border-bottom:1px solid #f3e0d9;font-size:15px;color:#4a3a37;">{{1.preferred_date_3}} {{1.preferred_time_3}}</td>
                 </tr>
                 <tr>
-                  <td style="padding:14px 20px;font-size:13px;color:#a07a72;">備註</td>
+                  <td style="padding:14px 20px;font-size:13px;color:#a07a72;">備考</td>
                   <td style="padding:14px 20px;font-size:14px;color:#4a3a37;">{{1.note}}</td>
                 </tr>
               </table>
               <p style="margin:20px 0 0;font-size:13px;line-height:1.8;color:#8a736d;">
-                預約編號：{{1.id}}<br>
-                如需變更或取消，請直接回覆這封信與我們聯繫。
+                予約番号：{{1.id}}<br>
+                変更・キャンセルをご希望の場合は、このメールへそのままご返信ください。
               </p>
             </td>
           </tr>
           <tr>
             <td style="padding:24px 40px 32px;text-align:center;">
-              <p style="margin:0;font-size:12px;color:#c4a49c;letter-spacing:1px;">期待與您見面 ♡</p>
+              <p style="margin:0;font-size:12px;color:#c4a49c;letter-spacing:1px;">お会いできるのを楽しみにしております ♡</p>
             </td>
           </tr>
         </table>

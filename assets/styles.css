@@ -1367,3 +1367,75 @@ button.complete-btn:hover { background: var(--accent-dark); border-color: var(--
   color: var(--muted);
   margin-left: 4px;
 }
+
+/* ---------- 確定日時 & 確認信送信済み標記 & 選択モーダル ---------- */
+.badge-notified {
+  background: #e6f4ea;
+  color: #1e6b3a;
+  border: 1px solid #b7dfc4;
+}
+
+.confirmed-slot-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: #fdf0ec;
+  border: 1px solid #e8b8b0;
+  color: #5b3a36;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.confirm-slot-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.confirm-slot-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border, #e8d8db);
+  background: #fff;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.confirm-slot-option:hover {
+  border-color: var(--accent, #c46a5e);
+  background: #fdf7f5;
+}
+
+.confirm-slot-option.is-selected {
+  border-color: var(--accent, #c46a5e);
+  background: #fdf0ec;
+}
+
+.confirm-slot-option.is-disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  background: #f7f4f5;
+}
+
+.confirm-slot-option-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9rem;
+}
+
+.confirm-slot-option-tag {
+  font-size: 0.75rem;
+  color: #a94442;
+  background: #fbeaea;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-weight: 600;
+}
