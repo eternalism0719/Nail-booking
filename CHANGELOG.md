@@ -1,5 +1,21 @@
 # Changelog
 
+## v1.1.0 (2026-12-16) 雲端紀錄雙向同步（Make + Google 試算表）
+
+### 1. 紀錄頁介面 (`admin.html`、`assets/styles.css`)
+- **問題**：預約紀錄原本僅存於單一裝置瀏覽器的 `localStorage`，跨裝置查看或更新狀態需手動匯出／匯入 CSV。
+- **改動內容**：
+  - `admin.html` 於紀錄工具列新增「從雲端同步」按鈕（`#pullCloudTop`），並新增「雲端紀錄雙向同步（Google 試算表）」設定區塊（`#cloudSyncUrl`、`#cloudSyncSecret`、`#saveCloudSync`、`#pullCloudBtn`、`#cloudSyncNote`）。
+  - `assets/styles.css` 為 `input[type="url"]` 與 `input[type="password"]` 補上與文字輸入框一致的樣式。
+
+### 2. 雙向同步邏輯 (`assets/admin.js`)
+- **改動內容**：
+  - 以 `nailBooking.cloudSync.v1` 將 Make 同步 Webhook 網址與密鑰僅存於本機 `localStorage`（不寫入公開 repo）。
+  - 新增 `callCloudSync(action, payload)`（使用 `FormData` 避免 CORS preflight 問題）與 `pullFromCloud(silent)`，頁面載入時若已設定連線會自動拉取試算表最新紀錄，並保留本機既有的 `image_data_url` 縮圖。
+  - 在狀態下拉選單切換（`update_status`）、刪除紀錄（`delete`）、手動新增紀錄（`add`）時，自動同步呼叫 Make Webhook 更新 Google 試算表。
+
+---
+
 ## v1.0.1 (2026-12-16) 圖片上傳驗證與重置修正
 
 ### `assets/form.js`

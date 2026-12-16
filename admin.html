@@ -38,6 +38,7 @@
           <option>已完成</option>
           <option>已取消</option>
         </select>
+        <button type="button" id="pullCloudTop" class="small">從雲端同步</button>
         <button type="button" id="exportCsv">匯出 CSV</button>
         <button type="button" id="exportJson">匯出 JSON</button>
         <button type="button" id="importBtn">匯入 CSV／JSON</button>
@@ -136,6 +137,28 @@
         <button type="button" id="syncOnline">同步日期範圍＋關閉日期到 GitHub</button>
       </div>
       <p class="note" id="ghSyncNote"></p>
+    </section>
+
+    <section class="card">
+      <h2>雲端紀錄雙向同步（Google 試算表）</h2>
+      <p class="note">
+        設定好之後，打開這頁會自動從 Google 試算表拉取最新預約；
+        在上方更改狀態、刪除或手動新增紀錄時，也會同步寫回試算表。
+        Webhook 網址與密鑰只存在這台裝置的瀏覽器，不會上傳到 GitHub。
+      </p>
+      <div class="inline-form">
+        <label>Make 同步 Webhook 網址
+          <input type="url" id="cloudSyncUrl" placeholder="https://hook.us2.make.com/...">
+        </label>
+        <label>同步密鑰（Secret）
+          <input type="password" id="cloudSyncSecret" placeholder="自訂密碼" autocomplete="off">
+        </label>
+      </div>
+      <div class="toolbar" style="margin-top:14px;margin-bottom:0">
+        <button type="button" id="saveCloudSync">儲存雲端連線</button>
+        <button type="button" id="pullCloudBtn">從雲端載入紀錄</button>
+      </div>
+      <p class="note" id="cloudSyncNote"></p>
     </section>
 
     <section class="card">

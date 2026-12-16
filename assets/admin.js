@@ -144,13 +144,15 @@
         select.appendChild(opt);
       });
       select.addEventListener("change", function () {
+        var newStatus = select.value;
         var all = NB.getRecords();
         var target = all.find(function (r) { return r.id === record.id; });
         if (target) {
-          target.status = select.value;
+          target.status = newStatus;
           NB.saveRecords(all);
           renderRecords();
           renderStats();
+          syncActionToCloud("update_status", { id: record.id, status: newStatus }, "已同步狀態至雲端。");
         }
       });
       actions.appendChild(select);
@@ -164,6 +166,7 @@
         NB.saveRecords(NB.getRecords().filter(function (r) { return r.id !== record.id; }));
         renderRecords();
         renderStats();
+        syncActionToCloud("delete", { id: record.id }, "已從雲端刪除該筆紀錄。");
       });
       actions.appendChild(del);
 
@@ -316,7 +319,7 @@
       return;
     }
     var file = document.getElementById("mImage").files[0] || null;
-    NB.addRecord({
+    var newRecord = {
       id: NB.makeId(),
       name: name,
       customer_email: document.getElementById("mEmail").value.trim(),
@@ -328,11 +331,24 @@
       status: "待確認",
       submitted_at: new Date().toISOString(),
       image_data_url: await NB.fileToThumbnail(file)
-    });
+    };
+    NB.addRecord(newRecord);
     e.target.reset();
     mPrice.value = config.priceDefault || config.priceMin;
     renderRecords();
     showMessage("已新增一筆紀錄。", "ok");
+    syncActionToCloud("add", {
+      id: newRecord.id,
+      name: newRecord.name,
+      customer_email: newRecord.customer_email,
+      service: newRecord.service,
+      price_jpy: String(newRecord.price_jpy),
+      preferred_date: newRecord.preferred_date,
+      preferred_time: newRecord.preferred_time,
+      note: newRecord.note,
+      status: newRecord.status,
+      submitted_at: newRecord.submitted_at
+    }, "已新增並同步至雲端。");
   });
 
   // ---------- 可預約日期範圍（店家設定） ----------
@@ -662,5 +678,128 @@
     });
   }
 
+  // ---------- 雲端紀錄雙向同步（Make + Google 試算表） ----------
+  var CLOUD_KEY = "nailBooking.cloudSync.v1";
+  var cloudUrlInput = document.getElementById("cloudSyncUrl");
+  var cloudSecretInput = document.getElementById("cloudSyncSecret");
+  var cloudSyncNote = document.getElementById("cloudSyncNote");
+
+  function loadCloudConn() {
+    try {
+      var raw = localStorage.getItem(CLOUD_KEY);
+      if (!raw) return { url: "", secret: "" };
+      var saved = JSON.parse(raw);
+      if (cloudUrlInput) cloudUrlInput.value = saved.url || "";
+      if (cloudSecretInput) cloudSecretInput.value = saved.secret || "";
+      return { url: saved.url || "", secret: saved.secret || "" };
+    } catch (e) {
+      return { url: "", secret: "" };
+    }
+  }
+
+  function saveCloudConn() {
+    var conn = {
+      url: cloudUrlInput ? cloudUrlInput.value.trim() : "",
+      secret: cloudSecretInput ? cloudSecretInput.value.trim() : ""
+    };
+    localStorage.setItem(CLOUD_KEY, JSON.stringify(conn));
+    return conn;
+  }
+
+  function getCloudConn() {
+    var url = cloudUrlInput ? cloudUrlInput.value.trim() : "";
+    var secret = cloudSecretInput ? cloudSecretInput.value.trim() : "";
+    if (url && secret) return { url: url, secret: secret };
+    return loadCloudConn();
+  }
+
+  async function callCloudSync(action, payload) {
+    var conn = getCloudConn();
+    if (!conn.url || !conn.secret) return null;
+    var body = new FormData();
+    body.append("secret", conn.secret);
+    body.append("action", action);
+    if (payload) {
+      Object.keys(payload).forEach(function (k) {
+        if (payload[k] !== undefined && payload[k] !== null) {
+          body.append(k, String(payload[k]));
+        }
+      });
+    }
+    var res = await fetch(conn.url, { method: "POST", body: body });
+    if (!res.ok) throw new Error("雲端同步回應 HTTP " + res.status);
+    var text = await res.text();
+    if (!text) return { ok: true };
+    try { return JSON.parse(text); } catch (e) { return { ok: true, raw: text }; }
+  }
+
+  function syncActionToCloud(action, payload, okMsg) {
+    var conn = getCloudConn();
+    if (!conn.url || !conn.secret) return;
+    callCloudSync(action, payload).then(function () {
+      if (okMsg) showMessage(okMsg, "ok");
+    }).catch(function (err) {
+      showMessage("本機已更新，但雲端同步失敗：" + (err.message || "請檢查 Make 設定"), "error");
+    });
+  }
+
+  async function pullFromCloud(silent) {
+    var conn = saveCloudConn();
+    if (!conn.url || !conn.secret) {
+      if (!silent) {
+        cloudSyncNote.textContent = "請先填寫 Make 同步 Webhook 網址與密鑰。";
+        showMessage("請先在下方「雲端紀錄雙向同步」設定 Webhook 網址與密鑰。", "info");
+      }
+      return;
+    }
+    if (!silent) cloudSyncNote.textContent = "正在從雲端載入紀錄…";
+    try {
+      var data = await callCloudSync("list", {});
+      var list = Array.isArray(data) ? data : (data && Array.isArray(data.records) ? data.records : null);
+      if (!list) throw new Error("Make 回傳格式需為 { \"records\": [...] }");
+
+      var localById = {};
+      NB.getRecords().forEach(function (r) {
+        if (r.id) localById[r.id] = r.image_data_url || "";
+      });
+
+      var merged = list.map(function (raw) {
+        var rec = normalizeRecord(raw);
+        if (!rec.image_data_url && localById[rec.id]) {
+          rec.image_data_url = localById[rec.id];
+        }
+        return rec;
+      });
+      NB.saveRecords(merged);
+      renderRecords();
+      var msg = "已從雲端同步 " + merged.length + " 筆紀錄。";
+      if (cloudSyncNote) cloudSyncNote.textContent = msg;
+      if (!silent) showMessage(msg, "ok");
+    } catch (err) {
+      var errMsg = "雲端載入失敗：" + (err.message || "請確認 Make Webhook 網址、密鑰與情境已開啟。");
+      if (cloudSyncNote) cloudSyncNote.textContent = errMsg;
+      if (!silent) showMessage(errMsg, "error");
+    }
+  }
+
+  loadCloudConn();
+  if (document.getElementById("saveCloudSync")) {
+    document.getElementById("saveCloudSync").addEventListener("click", function () {
+      saveCloudConn();
+      cloudSyncNote.textContent = "雲端連線設定已儲存在這台裝置。";
+    });
+  }
+  if (document.getElementById("pullCloudBtn")) {
+    document.getElementById("pullCloudBtn").addEventListener("click", function () {
+      pullFromCloud(false);
+    });
+  }
+  if (document.getElementById("pullCloudTop")) {
+    document.getElementById("pullCloudTop").addEventListener("click", function () {
+      pullFromCloud(false);
+    });
+  }
+
   renderRecords();
+  pullFromCloud(true);
 })();
