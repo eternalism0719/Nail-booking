@@ -525,6 +525,31 @@
     }
 
     els.submitBtn.disabled = true;
+    els.submitBtn.textContent = "空き状況を確認中… / Checking…";
+
+    try {
+      var latestLocks = (await NB.fetchRemoteLocksOnly()) || (await NB.fetchScheduleLocks());
+      if (latestLocks) {
+        closedDates = latestLocks.closedDates || [];
+        closedSlots = latestLocks.closedSlots || {};
+        bookedSlots = latestLocks.bookedSlots || {};
+        renderCalendar();
+        renderSlotGrid();
+        for (var k = 0; k < choices.length; k++) {
+          var latestProblem = dateProblem(choices[k].date, choices[k].time);
+          if (latestProblem) {
+            showMessage(CHOICE_LABELS[k] + "：" + latestProblem + " 別の日時をお選びください。", "error");
+            setActiveChoice(k);
+            els.submitBtn.disabled = false;
+            els.submitBtn.textContent = "予約リクエストを送信 / Submit";
+            return;
+          }
+        }
+      }
+    } catch (lockErr) {
+      // 忽略網路錯誤，繼續送出
+    }
+
     els.submitBtn.textContent = "送信中… / Submitting…";
 
     var submittedAt = new Date().toISOString();

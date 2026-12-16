@@ -144,6 +144,35 @@
     };
   }
 
+  // 僅讀取遠端最新鎖定狀態（不與本機快取合併，用於送出前檢查與多裝置存檔前同步）
+  async function fetchRemoteLocksOnly() {
+    var config = window.NAIL_BOOKING_CONFIG || {};
+    var targetUrl = config.remoteClosedDatesUrl || config.cloudSyncWebhookUrl || "";
+    if (!targetUrl) return null;
+    try {
+      var res;
+      if (config.remoteClosedDatesUrl) {
+        res = await fetch(config.remoteClosedDatesUrl, { cache: "no-store" });
+      } else {
+        var lockBody = new FormData();
+        lockBody.append("action", "public_locks");
+        res = await fetch(config.cloudSyncWebhookUrl, { method: "POST", body: lockBody });
+      }
+      if (!res.ok) return null;
+      var text = await res.text();
+      if (!text) return null;
+      var data = JSON.parse(text);
+      if (!data || Array.isArray(data)) return null;
+      return {
+        closedDates: Array.isArray(data.closedDates) ? data.closedDates : [],
+        closedSlots: data.closedSlots && typeof data.closedSlots === "object" ? data.closedSlots : {},
+        bookedSlots: data.bookedSlots && typeof data.bookedSlots === "object" ? data.bookedSlots : {}
+      };
+    } catch (e) {
+      return null;
+    }
+  }
+
   // 讀取正式關閉日期（向下相容）
   async function fetchClosedDates() {
     var locks = await fetchScheduleLocks();
@@ -281,6 +310,7 @@
     getLocalBookedSlots: getLocalBookedSlots,
     saveLocalBookedSlots: saveLocalBookedSlots,
     fetchScheduleLocks: fetchScheduleLocks,
+    fetchRemoteLocksOnly: fetchRemoteLocksOnly,
     fetchClosedDates: fetchClosedDates,
     getLocalBookingSettings: getLocalBookingSettings,
     saveLocalBookingSettings: saveLocalBookingSettings,

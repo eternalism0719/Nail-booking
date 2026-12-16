@@ -1,5 +1,22 @@
 # Changelog
 
+## v1.8.1 (2026-12-17) 強化確認時段自動鎖定與多裝置防覆蓋同步
+
+- **問題**：
+  1. 客人停留在表單頁時，送出前未再向雲端確認三個希望時段是否已被剛確認的預約鎖定。
+  2. 多台裝置同時操作 admin 時，寫入 `save_locks` 前未先取回最新遠端鎖定資料，可能覆蓋另一台裝置剛設定的公休或已確認時段。
+  3. 同一時段已有其他已確認預約時，確認選擇視窗直接禁用選項而非跳出警告詢問。
+- **改動內容**：
+  1. 在 `assets/common.js` 新增 `fetchRemoteLocksOnly()`，僅讀取遠端最新 `public_locks` 狀態，不與本機快取合併。
+  2. 在 `assets/form.js` 送出預約前先呼叫 `fetchRemoteLocksOnly()` 重驗三個希望日時，若已被鎖定則即時刷新月曆與時段並提示改選。
+  3. 在 `assets/admin.js` 讓 `autoSyncLocksToGithub(changeKind)` 存檔前先取回最新遠端鎖定並分欄合併（排班異動保留遠端 `bookedSlots`、預約異動保留遠端 `closedDates` 與 `closedSlots`）；衝突時段改為顯示 `満席 / Booked` 並於確認時跳出 `confirm()` 警告詢問是否強制確認。
+- **改動程式碼**：
+  - `assets/common.js`：新增並匯出 `fetchRemoteLocksOnly()`。
+  - `assets/form.js`：表單送出前新增遠端鎖定重驗流程。
+  - `assets/admin.js`：更新 `openConfirmSlotModal()`、`updateRecordStatus()`、`autoSyncLocksToGithub(changeKind)` 與行事曆按鈕呼叫參數。
+
+---
+
 ## v1.8.0 (2026-12-16) 實作預約確認信流程與全 Email 模板日文化
 
 - **問題**：

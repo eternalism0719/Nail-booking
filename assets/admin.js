@@ -380,7 +380,7 @@
           renderCalendar();
           renderDayPanel();
           showCalMessage(NB.formatDate(selectedCalDate) + " " + slot + " の受付を再開しました。 / Reopened.", "ok");
-          autoSyncLocksToGithub();
+          autoSyncLocksToGithub("schedule");
         });
       } else {
         actionBtn.textContent = "この枠を停止 / Close";
@@ -403,7 +403,7 @@
           renderCalendar();
           renderDayPanel();
           showCalMessage(NB.formatDate(selectedCalDate) + " " + slot + " を受付停止にしました。 / Closed.", "info");
-          autoSyncLocksToGithub();
+          autoSyncLocksToGithub("schedule");
         });
       }
       row.appendChild(actionBtn);
@@ -420,7 +420,7 @@
       renderCalendar();
       renderDayPanel();
       showCalMessage(NB.formatDate(selectedCalDate) + " の受付を再開しました。 / Reopened.", "ok");
-      autoSyncLocksToGithub();
+      autoSyncLocksToGithub("schedule");
       return;
     }
 
@@ -441,7 +441,7 @@
     renderCalendar();
     renderDayPanel();
     showCalMessage("終日休業に設定しました：" + NB.formatDate(selectedCalDate) + " / Closed.", "info");
-    autoSyncLocksToGithub();
+    autoSyncLocksToGithub("schedule");
   });
 
   els.calPrev.addEventListener("click", function () {
@@ -546,7 +546,7 @@
         return r.id !== record.id;
       });
       var closed = closedDatesCopyHas(c.date) || isSlotClosed(c.date, c.time);
-      var disabled = conflict.length > 0 || closed;
+      var disabled = closed;
       if (!disabled && (selectedIdx === -1 || i === defaultIdx)) {
         selectedIdx = i;
       }
@@ -649,13 +649,14 @@
         return r.id !== target.id;
       });
       if (conflict.length) {
-        showAlertModal(
-          "この時間帯はすでに予約が入っています / Slot Already Booked",
-          NB.formatDate(active.date) + " " + active.time + " には「" +
-          (conflict[0].name || "他のお客様") + "」様の確定済み予約があります。別の希望日時をお選びください。"
+        var proceedConflict = confirm(
+          NB.formatDate(active.date) + " " + active.time + " にはすでに「" +
+          (conflict[0].name || "他のお客様") + "」様の確定済み予約があります。\nこのまま確定しますか？ / This slot already has a confirmed booking. Confirm anyway?"
         );
-        renderRecords();
-        return;
+        if (!proceedConflict) {
+          renderRecords();
+          return;
+        }
       }
       if (closedDatesCopyHas(active.date) || isSlotClosed(active.date, active.time)) {
         showAlertModal(
@@ -708,7 +709,7 @@
       confirmed_date: target.confirmed_date || "",
       confirmed_time: target.confirmed_time || ""
     }, okMsg);
-    autoSyncLocksToGithub();
+    autoSyncLocksToGithub("bookings");
   }
 
   function isPastInJst(record) {
@@ -1253,8 +1254,25 @@
     });
   }
 
-  function autoSyncLocksToGithub() {
-    syncActionToCloud("save_locks", { locks_json: buildLocksJson() });
+  function autoSyncLocksToGithub(changeKind) {
+    if (!config.cloudSyncWebhookUrl || !loadAuth()) return;
+    NB.fetchRemoteLocksOnly().then(function (remote) {
+      if (remote) {
+        if (changeKind === "schedule") {
+          if (remote.bookedSlots && typeof remote.bookedSlots === "object") {
+            bookedSlotsCopy = NB.saveLocalBookedSlots(remote.bookedSlots);
+          }
+        } else {
+          if (Array.isArray(remote.closedDates)) {
+            closedWorkingCopy = NB.saveLocalClosedDates(remote.closedDates);
+          }
+          if (remote.closedSlots && typeof remote.closedSlots === "object") {
+            closedSlotsCopy = NB.saveLocalClosedSlots(remote.closedSlots);
+          }
+        }
+      }
+      syncActionToCloud("save_locks", { locks_json: buildLocksJson() });
+    });
   }
 
   // 初次載入合併 closed-dates.json 與遠端 public_locks
