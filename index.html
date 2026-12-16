@@ -2,55 +2,54 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>美甲預約表單</title>
   <meta name="description" content="美甲工作室預約表單">
   <link rel="stylesheet" href="assets/styles.css">
 </head>
-<body class="ios-form">
+<body>
   <div class="wrap">
     <header class="site">
-      <div class="ornament">💅</div>
       <h1 id="studioName">美甲工作室</h1>
       <p id="studioSubtitle">預約表單</p>
     </header>
 
     <form id="bookingForm" novalidate>
-      <p class="section-title">客人資訊</p>
-      <section class="group">
-        <label class="row">
-          <span class="row-label">名字</span>
+      <section class="card">
+        <h2>客人資訊</h2>
+        <label class="field">
+          名字 *
           <input type="text" id="name" name="name" autocomplete="name"
                  placeholder="請填你的名字" required>
         </label>
-        <label class="row">
-          <span class="row-label">Email</span>
+        <label class="field" style="margin-bottom:4px">
+          Email *
+          <span class="hint">預約確認信會寄到這個信箱</span>
           <input type="email" id="customerEmail" name="customer_email" autocomplete="email"
                  placeholder="you@example.com" required>
         </label>
       </section>
-      <p class="section-footer">預約確認信會寄到這個信箱。</p>
 
-      <p class="section-title">美甲服務</p>
-      <section class="group">
+      <section class="card">
+        <h2>美甲服務 *</h2>
         <div class="service-grid" id="serviceGrid"></div>
       </section>
 
-      <p class="section-title">價格（客人自行決定）</p>
-      <section class="group">
+      <section class="card">
+        <h2>價格（客人自行決定）*</h2>
+        <p class="note" id="priceHint" style="margin-top:0"></p>
         <div class="price-row">
           <input type="range" id="priceRange" aria-label="自訂金額">
           <div class="price-value" id="priceValue"></div>
         </div>
         <div class="price-quick" id="priceQuick"></div>
       </section>
-      <p class="section-footer" id="priceHint"></p>
 
-      <p class="section-title">參考圖片</p>
-      <section class="group">
+      <section class="card">
+        <h2>參考圖片（選填）</h2>
+        <p class="note" style="margin-top:0">可以先上傳想要的款式圖片</p>
         <div class="upload-box" id="uploadBox" role="button" tabindex="0">
-          <span class="upload-icon">＋</span>
-          <span>選擇圖片</span>
+          點這裡選擇圖片
         </div>
         <input type="file" id="referenceImage" accept="image/*" hidden>
         <div class="upload-preview" id="uploadPreview" hidden>
@@ -60,39 +59,62 @@
           </div>
         </div>
       </section>
-      <p class="section-footer">可以先上傳想要的款式圖片（選填）。</p>
 
-      <p class="section-title">希望預約時間（請填 3 個）</p>
-      <section class="group">
-        <div class="choice-row">
-          <span class="choice-label">第一希望</span>
-          <button type="button" class="datetime-btn placeholder" data-choice="0">選擇日期時間</button>
-          <input type="hidden" id="preferredDate">
-          <input type="hidden" id="preferredTime">
+      <section class="card">
+        <h2>希望預約時間（請選 3 個）*</h2>
+        <p class="note" style="margin-top:0">週一至週五 16:00、17:00、20:00，店家會從中確認一個時間回覆你。</p>
+
+        <div class="choice-tabs" id="choiceTabs">
+          <button type="button" class="choice-tab active" data-choice="0">
+            <span class="ct-label">第一希望</span>
+            <span class="ct-val">尚未選擇</span>
+          </button>
+          <button type="button" class="choice-tab" data-choice="1">
+            <span class="ct-label">第二希望</span>
+            <span class="ct-val">尚未選擇</span>
+          </button>
+          <button type="button" class="choice-tab" data-choice="2">
+            <span class="ct-label">第三希望</span>
+            <span class="ct-val">尚未選擇</span>
+          </button>
         </div>
-        <div class="choice-row">
-          <span class="choice-label">第二希望</span>
-          <button type="button" class="datetime-btn placeholder" data-choice="1">選擇日期時間</button>
-          <input type="hidden" id="preferredDate2">
-          <input type="hidden" id="preferredTime2">
+
+        <input type="hidden" id="preferredDate">
+        <input type="hidden" id="preferredTime">
+        <input type="hidden" id="preferredDate2">
+        <input type="hidden" id="preferredTime2">
+        <input type="hidden" id="preferredDate3">
+        <input type="hidden" id="preferredTime3">
+
+        <div class="cal-header" style="margin-top:14px">
+          <div class="cal-nav">
+            <button type="button" id="custCalPrev" class="small" aria-label="上個月">‹ 上個月</button>
+            <strong id="custCalTitle" class="cal-title"></strong>
+            <button type="button" id="custCalNext" class="small" aria-label="下個月">下個月 ›</button>
+          </div>
         </div>
-        <div class="choice-row">
-          <span class="choice-label">第三希望</span>
-          <button type="button" class="datetime-btn placeholder" data-choice="2">選擇日期時間</button>
-          <input type="hidden" id="preferredDate3">
-          <input type="hidden" id="preferredTime3">
+        <div class="cal-weekdays">
+          <span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span>
         </div>
+        <div class="cal-grid" id="custCalGrid"></div>
+
+        <div class="day-panel" id="custSlotPanel" hidden>
+          <div class="day-panel-head" style="margin-bottom:8px">
+            <h3 id="custSlotTitle"></h3>
+            <span class="note" id="custSlotHint" style="margin:0"></span>
+          </div>
+          <div class="cust-slot-grid" id="custSlotGrid"></div>
+        </div>
+
+        <span class="closed-note" id="closedNote" hidden></span>
       </section>
-      <p class="section-footer">週一至週五 16:00、17:00、20:00，店家會從中確認一個時間回覆你。</p>
-      <span class="closed-note" id="closedNote" hidden></span>
 
-      <p class="section-title">備註（特殊需求）</p>
-      <section class="group">
-        <textarea id="note" rows="3" placeholder="有什麼想先告訴店家的嗎？"></textarea>
+      <section class="card">
+        <h2>備註（特殊需求）</h2>
+        <textarea id="note" rows="3" placeholder="有什麼想先告訴店家的嗎？（例如：想做的款式、卸甲需求、過敏等，選填）"></textarea>
       </section>
-      <p class="section-footer">選填，例如：想做的款式、卸甲需求、過敏或時間上的特殊情況。</p>
 
-      <div class="submit-bar">
+      <div style="margin-top:18px">
         <button type="submit" class="primary" id="submitBtn">送出預約</button>
       </div>
       <div class="message" id="formMessage" role="status"></div>
@@ -101,22 +123,6 @@
     <footer class="site">
       <p>送出後店家會再與你確認預約時間。</p>
     </footer>
-  </div>
-
-
-  <!-- iOS 風格日期時間滾輪 -->
-  <div class="picker-backdrop" id="pickerBackdrop" hidden></div>
-  <div class="picker-sheet" id="pickerSheet" hidden role="dialog" aria-modal="true" aria-label="選擇日期時間">
-    <div class="picker-toolbar">
-      <button type="button" class="picker-cancel" id="pickerCancel">取消</button>
-      <span class="picker-title" id="pickerTitle">選擇日期時間</span>
-      <button type="button" class="picker-done" id="pickerDone">完成</button>
-    </div>
-    <div class="picker-wheels">
-      <div class="picker-highlight"></div>
-      <div class="wheel" id="dateWheel" aria-label="日期"></div>
-      <div class="wheel wheel-time" id="timeWheel" aria-label="時間"></div>
-    </div>
   </div>
 
   <script src="assets/config.js"></script>

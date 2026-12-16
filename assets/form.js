@@ -33,14 +33,15 @@
       document.getElementById("preferredTime3")
     ],
     note: document.getElementById("note"),
-    choiceBtns: Array.prototype.slice.call(document.querySelectorAll(".datetime-btn")),
-    pickerBackdrop: document.getElementById("pickerBackdrop"),
-    pickerSheet: document.getElementById("pickerSheet"),
-    pickerTitle: document.getElementById("pickerTitle"),
-    pickerCancel: document.getElementById("pickerCancel"),
-    pickerDone: document.getElementById("pickerDone"),
-    dateWheel: document.getElementById("dateWheel"),
-    timeWheel: document.getElementById("timeWheel"),
+    choiceTabs: Array.prototype.slice.call(document.querySelectorAll(".choice-tab")),
+    calPrev: document.getElementById("custCalPrev"),
+    calNext: document.getElementById("custCalNext"),
+    calTitle: document.getElementById("custCalTitle"),
+    calGrid: document.getElementById("custCalGrid"),
+    slotPanel: document.getElementById("custSlotPanel"),
+    slotTitle: document.getElementById("custSlotTitle"),
+    slotHint: document.getElementById("custSlotHint"),
+    slotGrid: document.getElementById("custSlotGrid"),
     closedNote: document.getElementById("closedNote"),
     submitBtn: document.getElementById("submitBtn"),
     message: document.getElementById("formMessage")
@@ -49,6 +50,7 @@
   function showMessage(text, kind) {
     els.message.textContent = text;
     els.message.className = "message show " + (kind || "info");
+    els.message.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
 
   function clearMessage() {
@@ -82,11 +84,17 @@
     "價格固定在 " + NB.formatPrice(config.priceMin) + "–" +
     NB.formatPrice(config.priceMax) + " 之間，請自行決定金額。";
 
+  var quickButtons = [];
   function renderPrice() {
-    els.priceValue.textContent = NB.formatPrice(els.priceRange.value);
+    var current = Number(els.priceRange.value);
+    els.priceValue.textContent = NB.formatPrice(current);
+    quickButtons.forEach(function (item) {
+      var active = item.amount === current;
+      item.btn.classList.toggle("active", active);
+      item.btn.setAttribute("aria-pressed", active ? "true" : "false");
+    });
   }
   els.priceRange.addEventListener("input", renderPrice);
-  renderPrice();
 
   [config.priceMin, Math.round((config.priceMin + config.priceMax) / 2), config.priceMax]
     .forEach(function (amount) {
@@ -98,25 +106,52 @@
         renderPrice();
       });
       els.priceQuick.appendChild(btn);
+      quickButtons.push({ amount: amount, btn: btn });
     });
+  renderPrice();
 
-  // 日期：只開放週一至週五，關閉日期不能選
+  // ---------- 預約日期與時段行事曆 ----------
+  var CHOICE_LABELS = ["第一希望", "第二希望", "第三希望"];
   var openWeekdays = config.openWeekdays || [1, 2, 3, 4, 5];
+
+  var bookingSettings = {
+    bookingStartOffsetDays: Number(config.bookingStartOffsetDays) || 0,
+    bookingWindowDays: Number(config.bookingWindowDays) || 60
+  };
+
+  function pad2(n) { return String(n).padStart(2, "0"); }
+
+  function addDaysStr(baseDateStr, offsetDays) {
+    var p = baseDateStr.split("-");
+    var d = new Date(Date.UTC(Number(p[0]), Number(p[1]) - 1, Number(p[2]) + offsetDays));
+    return d.getUTCFullYear() + "-" + pad2(d.getUTCMonth() + 1) + "-" + pad2(d.getUTCDate());
+  }
+
   function weekdayOf(value) {
     var parts = value.split("-");
     return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])).getDay();
   }
+
   function isSlotLocked(dateStr, slot) {
     if (!dateStr || !slot) return false;
     var cs = closedSlots[dateStr] || [];
     var bs = bookedSlots[dateStr] || [];
     return cs.indexOf(slot) !== -1 || bs.indexOf(slot) !== -1;
   }
+
   function availableTimesFor(dateStr) {
     var all = config.timeSlots || [];
     if (!dateStr) return all.slice();
     return all.filter(function (slot) { return !isSlotLocked(dateStr, slot); });
   }
+
+  function dateRangeBounds() {
+    var today = NB.todayString();
+    var minDate = addDaysStr(today, Math.max(0, bookingSettings.bookingStartOffsetDays));
+    var maxDate = addDaysStr(minDate, Math.max(1, bookingSettings.bookingWindowDays) - 1);
+    return { minDate: minDate, maxDate: maxDate };
+  }
+
   function dateProblem(value, timeValue) {
     if (!value) return "";
     if (openWeekdays.indexOf(weekdayOf(value)) === -1) {
@@ -133,6 +168,7 @@
     }
     return "";
   }
+
   function checkClosed() {
     for (var i = 0; i < els.dates.length; i++) {
       var problem = dateProblem(els.dates[i].value, els.times[i].value);
@@ -146,167 +182,230 @@
     return false;
   }
 
-  // ---------- iOS 風格日期時間滾輪 ----------
-  var WEEKDAY_LABELS = ["日", "一", "二", "三", "四", "五", "六"];
-  var CHOICE_LABELS = ["第一希望", "第二希望", "第三希望"];
-  var ITEM_H = 40;
+  var jstNow = NB.todayString().split("-");
+  var calYear = Number(jstNow[0]);
+  var calMonth = Number(jstNow[1]) - 1;
+  var activeChoice = 0;
+  var selectedDate = "";
 
-  var bookingSettings = {
-    bookingStartOffsetDays: Number(config.bookingStartOffsetDays) || 0,
-    bookingWindowDays: Number(config.bookingWindowDays) || 60
-  };
-  NB.fetchBookingSettings().then(function (settings) {
-    bookingSettings = settings;
-  });
-
-  function dateOptions() {
-    var list = [];
-    var d = new Date();
-    d.setHours(0, 0, 0, 0);
-    d.setDate(d.getDate() + Math.max(0, bookingSettings.bookingStartOffsetDays));
-    var windowDays = Math.max(1, bookingSettings.bookingWindowDays);
-    for (var i = 0; i < windowDays; i++) {
-      var value = d.getFullYear() + "-" +
-        String(d.getMonth() + 1).padStart(2, "0") + "-" +
-        String(d.getDate()).padStart(2, "0");
-      if (openWeekdays.indexOf(d.getDay()) !== -1 &&
-          closedDates.indexOf(value) === -1 &&
-          availableTimesFor(value).length > 0) {
-        list.push({
-          value: value,
-          label: (d.getMonth() + 1) + "月" + d.getDate() + "日（" +
-            WEEKDAY_LABELS[d.getDay()] + "）"
-        });
+  function refreshChoiceTabs() {
+    els.choiceTabs.forEach(function (tab, i) {
+      var d = els.dates[i].value;
+      var t = els.times[i].value;
+      var valSpan = tab.querySelector(".ct-val");
+      tab.classList.toggle("active", i === activeChoice);
+      tab.classList.toggle("filled", Boolean(d && t));
+      if (d && t) {
+        var p = d.split("-");
+        valSpan.textContent = Number(p[1]) + "/" + Number(p[2]) + " " + t;
+      } else {
+        valSpan.textContent = "尚未選擇";
       }
-      d.setDate(d.getDate() + 1);
+    });
+  }
+
+  function setActiveChoice(idx) {
+    activeChoice = idx;
+    var existingDate = els.dates[idx].value;
+    if (existingDate) {
+      selectedDate = existingDate;
+      var p = existingDate.split("-");
+      calYear = Number(p[0]);
+      calMonth = Number(p[1]) - 1;
     }
-    return list;
+    refreshChoiceTabs();
+    renderCustomerCalendar();
+    renderCustomerSlots();
   }
 
-  function buildWheel(wheel, items) {
-    wheel.innerHTML = "";
-    var pad = document.createElement("div");
-    pad.className = "wheel-pad";
-    wheel.appendChild(pad);
-    items.forEach(function (item, idx) {
-      var el = document.createElement("div");
-      el.className = "wheel-item";
-      el.textContent = item.label;
-      el.dataset.value = item.value;
-      el.addEventListener("click", function () {
-        wheel.scrollTo({ top: idx * ITEM_H, behavior: "smooth" });
-      });
-      wheel.appendChild(el);
+  els.choiceTabs.forEach(function (tab, i) {
+    tab.addEventListener("click", function () {
+      setActiveChoice(i);
     });
-    var pad2 = document.createElement("div");
-    pad2.className = "wheel-pad";
-    wheel.appendChild(pad2);
-  }
-
-  function wheelIndex(wheel, count) {
-    var idx = Math.round(wheel.scrollTop / ITEM_H);
-    return Math.max(0, Math.min(count - 1, idx));
-  }
-
-  function markWheel(wheel) {
-    var idx = wheelIndex(wheel, wheel.querySelectorAll(".wheel-item").length);
-    Array.prototype.forEach.call(wheel.querySelectorAll(".wheel-item"), function (el, i) {
-      el.classList.toggle("selected", i === idx);
-    });
-  }
-
-  var pickerChoice = 0;
-  var pickerDates = [];
-  var pickerTimes = [];
-  var currentPickerDate = "";
-
-  function updateTimeWheelForDate(dateStr, preferredTime) {
-    currentPickerDate = dateStr || "";
-    pickerTimes = availableTimesFor(currentPickerDate).map(function (slot) {
-      return { value: slot, label: slot };
-    });
-    buildWheel(els.timeWheel, pickerTimes);
-    var tIdx = preferredTime ? pickerTimes.findIndex(function (t) { return t.value === preferredTime; }) : 0;
-    els.timeWheel.scrollTop = (tIdx >= 0 ? tIdx : 0) * ITEM_H;
-    markWheel(els.timeWheel);
-  }
-
-  function openPicker(choiceIdx) {
-    pickerChoice = choiceIdx;
-    pickerDates = dateOptions();
-    els.pickerTitle.textContent = CHOICE_LABELS[choiceIdx];
-    buildWheel(els.dateWheel, pickerDates);
-    var curDate = els.dates[choiceIdx].value;
-    var curTime = els.times[choiceIdx].value;
-    var dIdx = pickerDates.findIndex(function (d) { return d.value === curDate; });
-    var initialDate = pickerDates[dIdx >= 0 ? dIdx : 0];
-    updateTimeWheelForDate(initialDate ? initialDate.value : "", curTime);
-
-    els.pickerBackdrop.hidden = false;
-    els.pickerSheet.hidden = false;
-    document.body.classList.add("picker-open");
-    requestAnimationFrame(function () {
-      els.pickerSheet.classList.add("show");
-      els.dateWheel.scrollTop = (dIdx >= 0 ? dIdx : 0) * ITEM_H;
-      markWheel(els.dateWheel);
-    });
-  }
-
-  function closePicker() {
-    els.pickerSheet.classList.remove("show");
-    document.body.classList.remove("picker-open");
-    setTimeout(function () {
-      els.pickerBackdrop.hidden = true;
-      els.pickerSheet.hidden = true;
-    }, 260);
-  }
-
-  function refreshChoiceBtn(i) {
-    var date = els.dates[i].value;
-    var time = els.times[i].value;
-    var btn = els.choiceBtns[i];
-    if (date && time) {
-      var opt = dateOptions().find(function (d) { return d.value === date; });
-      btn.textContent = (opt ? opt.label : NB.formatDate(date)) + " " + time;
-      btn.classList.remove("placeholder");
-    } else {
-      btn.textContent = "選擇日期時間";
-      btn.classList.add("placeholder");
-    }
-  }
-
-  els.choiceBtns.forEach(function (btn, i) {
-    btn.addEventListener("click", function () { openPicker(i); });
   });
-  [els.dateWheel, els.timeWheel].forEach(function (wheel) {
-    var ticking = false;
-    wheel.addEventListener("scroll", function () {
-      if (!ticking) {
-        ticking = true;
-        requestAnimationFrame(function () {
-          markWheel(wheel);
-          if (wheel === els.dateWheel && pickerDates.length) {
-            var d = pickerDates[wheelIndex(els.dateWheel, pickerDates.length)];
-            if (d && d.value !== currentPickerDate) {
-              var prevT = pickerTimes[wheelIndex(els.timeWheel, pickerTimes.length)];
-              updateTimeWheelForDate(d.value, prevT ? prevT.value : "");
+
+  function renderCustomerCalendar() {
+    els.calTitle.textContent = calYear + " 年 " + (calMonth + 1) + " 月";
+    els.calGrid.innerHTML = "";
+
+    var bounds = dateRangeBounds();
+    var today = NB.todayString();
+    var firstDay = new Date(calYear, calMonth, 1);
+    var startWeekday = firstDay.getDay();
+    var daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+
+    for (var b = 0; b < startWeekday; b++) {
+      var blank = document.createElement("div");
+      blank.className = "cal-cell empty";
+      els.calGrid.appendChild(blank);
+    }
+
+    for (var day = 1; day <= daysInMonth; day++) {
+      var dateStr = calYear + "-" + pad2(calMonth + 1) + "-" + pad2(day);
+      var dObj = new Date(calYear, calMonth, day);
+      var inRange = dateStr >= bounds.minDate && dateStr <= bounds.maxDate;
+      var isOpenWeekday = openWeekdays.indexOf(dObj.getDay()) !== -1;
+      var isClosedDay = closedDates.indexOf(dateStr) !== -1;
+      var availCount = availableTimesFor(dateStr).length;
+      var selectable = inRange && isOpenWeekday && !isClosedDay && availCount > 0;
+
+      var cell = document.createElement("button");
+      cell.type = "button";
+      cell.className = "cal-cell cust-cal-cell";
+      if (!selectable) {
+        cell.disabled = true;
+        cell.classList.add("disabled");
+      }
+      if (!isOpenWeekday) cell.classList.add("weekend");
+      if (isClosedDay) cell.classList.add("closed");
+      if (dateStr === today) cell.classList.add("today");
+      if (dateStr === selectedDate) cell.classList.add("selected");
+
+      var num = document.createElement("span");
+      num.className = "cal-num";
+      num.textContent = day;
+      cell.appendChild(num);
+
+      var badges = document.createElement("div");
+      badges.className = "cal-dots";
+
+      // 標示客人已選中的希望順序
+      var pickedLabels = [];
+      for (var c = 0; c < els.dates.length; c++) {
+        if (els.dates[c].value === dateStr && els.times[c].value) {
+          pickedLabels.push("希望" + (c + 1));
+        }
+      }
+
+      if (pickedLabels.length) {
+        pickedLabels.forEach(function (lbl) {
+          var pTag = document.createElement("span");
+          pTag.className = "cal-tag confirmed";
+          pTag.textContent = lbl;
+          badges.appendChild(pTag);
+        });
+      } else if (isClosedDay && inRange) {
+        var rTag = document.createElement("span");
+        rTag.className = "cal-tag closed";
+        rTag.textContent = "休";
+        badges.appendChild(rTag);
+      } else if (inRange && isOpenWeekday && availCount === 0) {
+        var fTag = document.createElement("span");
+        fTag.className = "cal-tag closed";
+        fTag.textContent = "滿";
+        badges.appendChild(fTag);
+      } else if (selectable) {
+        var dot = document.createElement("span");
+        dot.className = "dot dot-open";
+        dot.title = "有 " + availCount + " 個可預約時段";
+        badges.appendChild(dot);
+      }
+      cell.appendChild(badges);
+
+      if (selectable) {
+        (function (ds) {
+          cell.addEventListener("click", function () {
+            selectedDate = ds;
+            renderCustomerCalendar();
+            renderCustomerSlots();
+          });
+        })(dateStr);
+      }
+
+      els.calGrid.appendChild(cell);
+    }
+  }
+
+  function renderCustomerSlots() {
+    if (!selectedDate) {
+      els.slotPanel.hidden = true;
+      return;
+    }
+    els.slotPanel.hidden = false;
+    els.slotTitle.textContent = NB.formatDate(selectedDate);
+    els.slotHint.textContent = "正在選擇「" + CHOICE_LABELS[activeChoice] + "」";
+    els.slotGrid.innerHTML = "";
+
+    var allSlots = config.timeSlots || [];
+    allSlots.forEach(function (slot) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "cust-slot-btn";
+
+      var locked = isSlotLocked(selectedDate, slot);
+      var takenByOther = -1;
+      for (var i = 0; i < els.dates.length; i++) {
+        if (i !== activeChoice && els.dates[i].value === selectedDate && els.times[i].value === slot) {
+          takenByOther = i;
+          break;
+        }
+      }
+      var isCurrent = els.dates[activeChoice].value === selectedDate && els.times[activeChoice].value === slot;
+
+      var tMain = document.createElement("strong");
+      tMain.textContent = slot;
+      btn.appendChild(tMain);
+
+      var sub = document.createElement("span");
+      if (locked) {
+        btn.disabled = true;
+        btn.classList.add("is-locked");
+        sub.textContent = "已滿／休";
+      } else if (takenByOther !== -1) {
+        btn.disabled = true;
+        btn.classList.add("is-taken");
+        sub.textContent = "已選為希望" + (takenByOther + 1);
+      } else if (isCurrent) {
+        btn.classList.add("is-selected");
+        sub.textContent = "目前選擇";
+      } else {
+        sub.textContent = "可預約";
+      }
+      btn.appendChild(sub);
+
+      if (!locked && takenByOther === -1) {
+        btn.addEventListener("click", function () {
+          els.dates[activeChoice].value = selectedDate;
+          els.times[activeChoice].value = slot;
+          checkClosed();
+
+          // 自動跳到下一個尚未填寫的希望時間
+          var nextEmpty = -1;
+          for (var j = 0; j < els.dates.length; j++) {
+            if (!els.dates[j].value || !els.times[j].value) {
+              nextEmpty = j;
+              break;
             }
           }
-          ticking = false;
+          if (nextEmpty !== -1) activeChoice = nextEmpty;
+
+          refreshChoiceTabs();
+          renderCustomerCalendar();
+          renderCustomerSlots();
         });
       }
+
+      els.slotGrid.appendChild(btn);
     });
+  }
+
+  els.calPrev.addEventListener("click", function () {
+    calMonth--;
+    if (calMonth < 0) { calMonth = 11; calYear--; }
+    renderCustomerCalendar();
   });
-  els.pickerCancel.addEventListener("click", closePicker);
-  els.pickerBackdrop.addEventListener("click", closePicker);
-  els.pickerDone.addEventListener("click", function () {
-    var d = pickerDates[wheelIndex(els.dateWheel, pickerDates.length)];
-    var t = pickerTimes[wheelIndex(els.timeWheel, pickerTimes.length)];
-    if (d) els.dates[pickerChoice].value = d.value;
-    if (t) els.times[pickerChoice].value = t.value;
-    refreshChoiceBtn(pickerChoice);
-    checkClosed();
-    closePicker();
+  els.calNext.addEventListener("click", function () {
+    calMonth++;
+    if (calMonth > 11) { calMonth = 0; calYear++; }
+    renderCustomerCalendar();
+  });
+
+  refreshChoiceTabs();
+  renderCustomerCalendar();
+
+  NB.fetchBookingSettings().then(function (settings) {
+    bookingSettings = settings;
+    renderCustomerCalendar();
   });
 
   NB.fetchScheduleLocks().then(function (locks) {
@@ -314,16 +413,18 @@
     closedSlots = locks.closedSlots || {};
     bookedSlots = locks.bookedSlots || {};
     checkClosed();
+    renderCustomerCalendar();
+    renderCustomerSlots();
   });
 
   // ---------- 參考圖片 ----------
   var previewUrl = "";
-  var defaultUploadHtml = els.uploadBox.innerHTML;
+  var defaultUploadText = "點這裡選擇圖片";
 
   function resetImageUpload() {
     els.fileInput.value = "";
     els.preview.hidden = true;
-    els.uploadBox.innerHTML = defaultUploadHtml;
+    els.uploadBox.textContent = defaultUploadText;
     if (previewUrl) { URL.revokeObjectURL(previewUrl); previewUrl = ""; }
   }
 
@@ -384,24 +485,19 @@
         NB.formatPrice(config.priceMax) + " 之間。", "error");
       return;
     }
-    var labels = ["第一希望", "第二希望", "第三希望"];
     for (var i = 0; i < choices.length; i++) {
-      if (!choices[i].date) {
-        showMessage("請選擇" + labels[i] + "的日期時間。", "error");
-        openPicker(i);
+      if (!choices[i].date || !choices[i].time) {
+        showMessage("請在行事曆選擇" + CHOICE_LABELS[i] + "的日期與時間。", "error");
+        setActiveChoice(i);
+        els.calGrid.scrollIntoView({ behavior: "smooth", block: "center" });
         return;
       }
       if (choices[i].date < NB.todayString()) {
-        showMessage(labels[i] + "不能選過去的日期。", "error");
+        showMessage(CHOICE_LABELS[i] + "不能選過去的日期。", "error");
         return;
       }
       var problem = dateProblem(choices[i].date, choices[i].time);
       if (problem) { showMessage(problem, "error"); return; }
-      if (!choices[i].time) {
-        showMessage("請選擇" + labels[i] + "的日期時間。", "error");
-        openPicker(i);
-        return;
-      }
     }
     var seen = {};
     for (var j = 0; j < choices.length; j++) {
@@ -437,7 +533,6 @@
 
     try {
       if (config.makeWebhookUrl) {
-        // 送到 Make：欄位名稱就是 Make 裡可以對應的變數名稱
         var body = new FormData();
         body.append("id", record.id);
         body.append("name", name);
@@ -457,11 +552,9 @@
         var res = await fetch(config.makeWebhookUrl, { method: "POST", body: body });
         if (!res.ok) throw new Error("webhook responded " + res.status);
 
-        // 同一台裝置也留一份本機紀錄（客人裝置上的不影響店家）
         try { NB.addRecord(record); } catch (err) { /* 本機存不下就算了 */ }
         showMessage("預約已送出，謝謝你！店家會再與你確認時間。", "ok");
       } else {
-        // 測試模式：還沒設定 Make webhook，先存在這台裝置的紀錄頁
         NB.addRecord(record);
         showMessage(
           "已送出（測試模式：尚未設定 Make webhook，這筆先存在這台裝置的紀錄頁 admin.html）。",
@@ -469,7 +562,13 @@
         );
       }
       els.form.reset();
-      els.choiceBtns.forEach(function (_, i) { refreshChoiceBtn(i); });
+      els.dates.forEach(function (inp) { inp.value = ""; });
+      els.times.forEach(function (inp) { inp.value = ""; });
+      selectedDate = "";
+      activeChoice = 0;
+      refreshChoiceTabs();
+      renderCustomerCalendar();
+      renderCustomerSlots();
       els.priceRange.value = config.priceDefault || config.priceMin;
       renderPrice();
       resetImageUpload();

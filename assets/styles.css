@@ -1220,3 +1220,132 @@ button.complete-btn:hover { background: var(--accent-dark); border-color: var(--
 .past-record {
   background: #faf9fa;
 }
+
+/* ---------- 客人表單：金額快速按鈕 & 行事曆預約選擇 ---------- */
+.price-quick button.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-dark);
+  font-weight: 700;
+}
+
+.choice-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.choice-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 8px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border);
+  background: #fff;
+  text-align: center;
+  transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+}
+
+.choice-tab .ct-label {
+  font-size: 0.78rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.choice-tab .ct-val {
+  font-size: 0.9rem;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.choice-tab.filled {
+  background: #fdf9fa;
+  border-color: #e4b8c5;
+}
+
+.choice-tab.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 2px rgba(201, 111, 138, 0.16);
+}
+
+.choice-tab.active .ct-label {
+  color: var(--accent-dark);
+}
+
+.cust-cal-cell.disabled {
+  background: #f7f5f6;
+  color: #b9aeb3;
+  border-color: #eee7ea;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.cust-cal-cell.disabled:hover {
+  border-color: #eee7ea;
+  box-shadow: none;
+}
+
+.dot-open {
+  background: var(--accent);
+  opacity: 0.55;
+}
+
+.cust-slot-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 8px;
+}
+
+.cust-slot-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border);
+  background: #fff;
+  cursor: pointer;
+}
+
+.cust-slot-btn strong {
+  font-size: 1.05rem;
+  color: var(--ink);
+}
+
+.cust-slot-btn span {
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.cust-slot-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: #fff8fa;
+}
+
+.cust-slot-btn.is-selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.cust-slot-btn.is-selected strong,
+.cust-slot-btn.is-selected span {
+  color: var(--accent-dark);
+  font-weight: 700;
+}
+
+.cust-slot-btn:disabled {
+  background: #f5f3f4;
+  border-color: #ebe4e7;
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+@media (max-width: 560px) {
+  .choice-tabs { gap: 6px; }
+  .choice-tab { padding: 8px 4px; }
+  .choice-tab .ct-val { font-size: 0.8rem; }
+}
