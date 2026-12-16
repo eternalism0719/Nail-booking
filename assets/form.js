@@ -5,6 +5,8 @@
   var config = window.NAIL_BOOKING_CONFIG || {};
   var NB = window.NailBooking;
   var closedDates = [];
+  var closedSlots = {};
+  var bookedSlots = {};
 
   var els = {
     form: document.getElementById("bookingForm"),
@@ -104,7 +106,18 @@
     var parts = value.split("-");
     return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])).getDay();
   }
-  function dateProblem(value) {
+  function isSlotLocked(dateStr, slot) {
+    if (!dateStr || !slot) return false;
+    var cs = closedSlots[dateStr] || [];
+    var bs = bookedSlots[dateStr] || [];
+    return cs.indexOf(slot) !== -1 || bs.indexOf(slot) !== -1;
+  }
+  function availableTimesFor(dateStr) {
+    var all = config.timeSlots || [];
+    if (!dateStr) return all.slice();
+    return all.filter(function (slot) { return !isSlotLocked(dateStr, slot); });
+  }
+  function dateProblem(value, timeValue) {
     if (!value) return "";
     if (openWeekdays.indexOf(weekdayOf(value)) === -1) {
       return NB.formatDate(value) + " 是週末，店家只接受週一至週五的預約，請改選平日。";
@@ -112,11 +125,17 @@
     if (closedDates.indexOf(value) !== -1) {
       return NB.formatDate(value) + " 店家休息，請改選其他日期。";
     }
+    if (availableTimesFor(value).length === 0) {
+      return NB.formatDate(value) + " 所有時段皆已額滿或關閉，請改選其他日期。";
+    }
+    if (timeValue && isSlotLocked(value, timeValue)) {
+      return NB.formatDate(value) + " " + timeValue + " 已被預約或關閉，請改選其他時段。";
+    }
     return "";
   }
   function checkClosed() {
     for (var i = 0; i < els.dates.length; i++) {
-      var problem = dateProblem(els.dates[i].value);
+      var problem = dateProblem(els.dates[i].value, els.times[i].value);
       if (problem) {
         els.closedNote.textContent = problem;
         els.closedNote.hidden = false;
@@ -151,7 +170,8 @@
         String(d.getMonth() + 1).padStart(2, "0") + "-" +
         String(d.getDate()).padStart(2, "0");
       if (openWeekdays.indexOf(d.getDay()) !== -1 &&
-          closedDates.indexOf(value) === -1) {
+          closedDates.indexOf(value) === -1 &&
+          availableTimesFor(value).length > 0) {
         list.push({
           value: value,
           label: (d.getMonth() + 1) + "月" + d.getDate() + "日（" +
@@ -197,29 +217,38 @@
 
   var pickerChoice = 0;
   var pickerDates = [];
-  var pickerTimes = (config.timeSlots || []).map(function (slot) {
-    return { value: slot, label: slot };
-  });
+  var pickerTimes = [];
+  var currentPickerDate = "";
+
+  function updateTimeWheelForDate(dateStr, preferredTime) {
+    currentPickerDate = dateStr || "";
+    pickerTimes = availableTimesFor(currentPickerDate).map(function (slot) {
+      return { value: slot, label: slot };
+    });
+    buildWheel(els.timeWheel, pickerTimes);
+    var tIdx = preferredTime ? pickerTimes.findIndex(function (t) { return t.value === preferredTime; }) : 0;
+    els.timeWheel.scrollTop = (tIdx >= 0 ? tIdx : 0) * ITEM_H;
+    markWheel(els.timeWheel);
+  }
 
   function openPicker(choiceIdx) {
     pickerChoice = choiceIdx;
     pickerDates = dateOptions();
     els.pickerTitle.textContent = CHOICE_LABELS[choiceIdx];
     buildWheel(els.dateWheel, pickerDates);
-    buildWheel(els.timeWheel, pickerTimes);
+    var curDate = els.dates[choiceIdx].value;
+    var curTime = els.times[choiceIdx].value;
+    var dIdx = pickerDates.findIndex(function (d) { return d.value === curDate; });
+    var initialDate = pickerDates[dIdx >= 0 ? dIdx : 0];
+    updateTimeWheelForDate(initialDate ? initialDate.value : "", curTime);
+
     els.pickerBackdrop.hidden = false;
     els.pickerSheet.hidden = false;
     document.body.classList.add("picker-open");
     requestAnimationFrame(function () {
       els.pickerSheet.classList.add("show");
-      var curDate = els.dates[choiceIdx].value;
-      var curTime = els.times[choiceIdx].value;
-      var dIdx = pickerDates.findIndex(function (d) { return d.value === curDate; });
-      var tIdx = pickerTimes.findIndex(function (t) { return t.value === curTime; });
       els.dateWheel.scrollTop = (dIdx >= 0 ? dIdx : 0) * ITEM_H;
-      els.timeWheel.scrollTop = (tIdx >= 0 ? tIdx : 0) * ITEM_H;
       markWheel(els.dateWheel);
-      markWheel(els.timeWheel);
     });
   }
 
@@ -254,7 +283,17 @@
     wheel.addEventListener("scroll", function () {
       if (!ticking) {
         ticking = true;
-        requestAnimationFrame(function () { markWheel(wheel); ticking = false; });
+        requestAnimationFrame(function () {
+          markWheel(wheel);
+          if (wheel === els.dateWheel && pickerDates.length) {
+            var d = pickerDates[wheelIndex(els.dateWheel, pickerDates.length)];
+            if (d && d.value !== currentPickerDate) {
+              var prevT = pickerTimes[wheelIndex(els.timeWheel, pickerTimes.length)];
+              updateTimeWheelForDate(d.value, prevT ? prevT.value : "");
+            }
+          }
+          ticking = false;
+        });
       }
     });
   });
@@ -270,8 +309,10 @@
     closePicker();
   });
 
-  NB.fetchClosedDates().then(function (dates) {
-    closedDates = dates;
+  NB.fetchScheduleLocks().then(function (locks) {
+    closedDates = locks.closedDates || [];
+    closedSlots = locks.closedSlots || {};
+    bookedSlots = locks.bookedSlots || {};
     checkClosed();
   });
 
@@ -354,7 +395,7 @@
         showMessage(labels[i] + "不能選過去的日期。", "error");
         return;
       }
-      var problem = dateProblem(choices[i].date);
+      var problem = dateProblem(choices[i].date, choices[i].time);
       if (problem) { showMessage(problem, "error"); return; }
       if (!choices[i].time) {
         showMessage("請選擇" + labels[i] + "的日期時間。", "error");

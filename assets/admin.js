@@ -5,6 +5,14 @@
   var config = window.NAIL_BOOKING_CONFIG || {};
   var NB = window.NailBooking;
   var STATUSES = ["待確認", "已確認", "已完成", "已取消"];
+  var STATUS_CLASS = {
+    "待確認": "badge-pending",
+    "已確認": "badge-confirmed",
+    "已完成": "badge-done",
+    "已取消": "badge-cancelled"
+  };
+
+  var CONFIRMED_CHOICE_KEY = "nailBooking.confirmedChoices.v1";
 
   var els = {
     list: document.getElementById("recordList"),
@@ -15,8 +23,22 @@
     statTotal: document.getElementById("statTotal"),
     statUpcoming: document.getElementById("statUpcoming"),
     statPending: document.getElementById("statPending"),
-    closedList: document.getElementById("closedList"),
-    closeDateInput: document.getElementById("closeDateInput")
+    calTitle: document.getElementById("calTitle"),
+    calGrid: document.getElementById("calGrid"),
+    calPrev: document.getElementById("calPrev"),
+    calNext: document.getElementById("calNext"),
+    calToday: document.getElementById("calToday"),
+    dayPanel: document.getElementById("dayPanel"),
+    dayPanelTitle: document.getElementById("dayPanelTitle"),
+    dayPanelSub: document.getElementById("dayPanelSub"),
+    toggleDayCloseBtn: document.getElementById("toggleDayCloseBtn"),
+    daySlotList: document.getElementById("daySlotList"),
+    calendarMessage: document.getElementById("calendarMessage"),
+    alertBackdrop: document.getElementById("alertBackdrop"),
+    alertModal: document.getElementById("alertModal"),
+    alertTitle: document.getElementById("alertTitle"),
+    alertBody: document.getElementById("alertBody"),
+    alertCloseBtn: document.getElementById("alertCloseBtn")
   };
 
   document.getElementById("studioName").textContent = config.studioName || "美甲工作室";
@@ -26,11 +48,402 @@
     els.message.className = "message show " + (kind || "info");
   }
 
-  // ---------- 紀錄列表 ----------
+  function showCalMessage(text, kind) {
+    if (!els.calendarMessage) return;
+    els.calendarMessage.textContent = text;
+    els.calendarMessage.className = "message show " + (kind || "info");
+  }
+
+  // ---------- 錯誤／提醒彈窗 ----------
+  function showAlertModal(title, body) {
+    els.alertTitle.textContent = title || "提醒";
+    els.alertBody.textContent = body || "";
+    els.alertBackdrop.hidden = false;
+    els.alertModal.hidden = false;
+    els.alertCloseBtn.focus();
+  }
+
+  function closeAlertModal() {
+    els.alertBackdrop.hidden = true;
+    els.alertModal.hidden = true;
+  }
+
+  els.alertCloseBtn.addEventListener("click", closeAlertModal);
+  els.alertBackdrop.addEventListener("click", closeAlertModal);
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && !els.alertModal.hidden) closeAlertModal();
+  });
+
+  // ---------- 3 個希望時間的選中管理 ----------
+  function getConfirmedChoicesMap() {
+    try {
+      var raw = localStorage.getItem(CONFIRMED_CHOICE_KEY);
+      var parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function saveConfirmedChoicesMap(map) {
+    localStorage.setItem(CONFIRMED_CHOICE_KEY, JSON.stringify(map || {}));
+  }
+
+  function getChoiceIndexFor(record) {
+    var map = getConfirmedChoicesMap();
+    if (map[record.id] != null) return Number(map[record.id]) || 0;
+    return 0;
+  }
+
+  function setChoiceIndexFor(recordId, idx) {
+    var map = getConfirmedChoicesMap();
+    map[recordId] = idx;
+    saveConfirmedChoicesMap(map);
+  }
+
+  function getChoicesArray(record) {
+    return [
+      { date: record.preferred_date || "", time: record.preferred_time || "" },
+      { date: record.preferred_date_2 || "", time: record.preferred_time_2 || "" },
+      { date: record.preferred_date_3 || "", time: record.preferred_time_3 || "" }
+    ];
+  }
+
+  function getActiveSlot(record) {
+    var choices = getChoicesArray(record);
+    var idx = getChoiceIndexFor(record);
+    var chosen = choices[idx];
+    if (chosen && chosen.date && chosen.time) return chosen;
+    for (var i = 0; i < choices.length; i++) {
+      if (choices[i].date && choices[i].time) return choices[i];
+    }
+    return { date: record.preferred_date || "", time: record.preferred_time || "" };
+  }
+
+  // ---------- 排班鎖定狀態（closedDates + closedSlots + bookedSlots） ----------
+  var closedWorkingCopy = NB.getLocalClosedDates();
+  var closedSlotsCopy = NB.getLocalClosedSlots();
+  var bookedSlotsCopy = NB.getLocalBookedSlots();
+
+  function recomputeBookedSlots() {
+    var map = {};
+    NB.getRecords().forEach(function (r) {
+      if (r.status !== "已確認") return;
+      var slot = getActiveSlot(r);
+      if (!slot.date || !slot.time) return;
+      if (!map[slot.date]) map[slot.date] = [];
+      if (map[slot.date].indexOf(slot.time) === -1) map[slot.date].push(slot.time);
+    });
+    bookedSlotsCopy = NB.saveLocalBookedSlots(map);
+    return bookedSlotsCopy;
+  }
+
+  function findConfirmedBookingsOn(dateStr, timeStr) {
+    return NB.getRecords().filter(function (r) {
+      if (r.status !== "已確認") return false;
+      var slot = getActiveSlot(r);
+      if (slot.date !== dateStr) return false;
+      if (timeStr && slot.time !== timeStr) return false;
+      return true;
+    });
+  }
+
+  function findPendingBookingsOn(dateStr, timeStr) {
+    return NB.getRecords().filter(function (r) {
+      if (r.status !== "待確認") return false;
+      return getChoicesArray(r).some(function (c) {
+        if (c.date !== dateStr) return false;
+        if (timeStr && c.time !== timeStr) return false;
+        return true;
+      });
+    });
+  }
+
+  function isSlotClosed(dateStr, slot) {
+    var list = closedSlotsCopy[dateStr] || [];
+    return list.indexOf(slot) !== -1;
+  }
+
+  function isSlotBooked(dateStr, slot) {
+    var list = bookedSlotsCopy[dateStr] || [];
+    return list.indexOf(slot) !== -1;
+  }
+
+  // ---------- 行事曆渲染 ----------
+  var now = new Date();
+  var calYear = now.getFullYear();
+  var calMonth = now.getMonth();
+  var selectedCalDate = NB.todayString();
+
+  function pad2(n) { return String(n).padStart(2, "0"); }
+
+  function renderCalendar() {
+    if (!els.calGrid) return;
+    els.calTitle.textContent = calYear + " 年 " + (calMonth + 1) + " 月";
+    els.calGrid.innerHTML = "";
+
+    var openWeekdays = config.openWeekdays || [1, 2, 3, 4, 5];
+    var today = NB.todayString();
+    var firstDay = new Date(calYear, calMonth, 1);
+    var startWeekday = firstDay.getDay();
+    var daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+
+    for (var b = 0; b < startWeekday; b++) {
+      var blank = document.createElement("div");
+      blank.className = "cal-cell empty";
+      els.calGrid.appendChild(blank);
+    }
+
+    for (var day = 1; day <= daysInMonth; day++) {
+      var dateStr = calYear + "-" + pad2(calMonth + 1) + "-" + pad2(day);
+      var dObj = new Date(calYear, calMonth, day);
+      var isWeekend = openWeekdays.indexOf(dObj.getDay()) === -1;
+      var isDayClosed = closedDatesCopyHas(dateStr);
+      var confirmedList = findConfirmedBookingsOn(dateStr);
+      var pendingList = findPendingBookingsOn(dateStr);
+      var closedSlotCount = (closedSlotsCopy[dateStr] || []).length;
+
+      var cell = document.createElement("button");
+      cell.type = "button";
+      cell.className = "cal-cell";
+      if (isWeekend) cell.classList.add("weekend");
+      if (isDayClosed) cell.classList.add("closed");
+      if (dateStr === today) cell.classList.add("today");
+      if (dateStr === selectedCalDate) cell.classList.add("selected");
+
+      var num = document.createElement("span");
+      num.className = "cal-num";
+      num.textContent = day;
+      cell.appendChild(num);
+
+      var badges = document.createElement("div");
+      badges.className = "cal-dots";
+
+      if (isDayClosed) {
+        var restTag = document.createElement("span");
+        restTag.className = "cal-tag closed";
+        restTag.textContent = "休";
+        badges.appendChild(restTag);
+      } else {
+        if (confirmedList.length) {
+          var cTag = document.createElement("span");
+          cTag.className = "cal-tag confirmed";
+          cTag.textContent = confirmedList.length + " 預約";
+          badges.appendChild(cTag);
+        }
+        if (pendingList.length) {
+          var pDot = document.createElement("span");
+          pDot.className = "dot dot-pending";
+          pDot.title = pendingList.length + " 筆待確認";
+          badges.appendChild(pDot);
+        }
+        if (closedSlotCount > 0) {
+          var sDot = document.createElement("span");
+          sDot.className = "dot dot-closed";
+          sDot.title = "已關閉 " + closedSlotCount + " 個時段";
+          badges.appendChild(sDot);
+        }
+      }
+      cell.appendChild(badges);
+
+      (function (ds) {
+        cell.addEventListener("click", function () {
+          selectedCalDate = ds;
+          renderCalendar();
+          renderDayPanel();
+        });
+      })(dateStr);
+
+      els.calGrid.appendChild(cell);
+    }
+  }
+
+  function closedDatesCopyHas(dateStr) {
+    return closedWorkingCopy.indexOf(dateStr) !== -1;
+  }
+
+  function renderDayPanel() {
+    if (!els.dayPanel || !selectedCalDate) return;
+    els.dayPanel.hidden = false;
+    els.dayPanelTitle.textContent = NB.formatDate(selectedCalDate);
+
+    var openWeekdays = config.openWeekdays || [1, 2, 3, 4, 5];
+    var parts = selectedCalDate.split("-");
+    var dObj = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    var isWeekend = openWeekdays.indexOf(dObj.getDay()) === -1;
+    var isDayClosed = closedDatesCopyHas(selectedCalDate);
+    var confirmedAll = findConfirmedBookingsOn(selectedCalDate);
+
+    if (isDayClosed) {
+      els.dayPanelSub.textContent = "目前狀態：整天已關閉（不接受預約）";
+      els.toggleDayCloseBtn.textContent = "開放這一天";
+      els.toggleDayCloseBtn.className = "small";
+    } else if (isWeekend) {
+      els.dayPanelSub.textContent = "週末（預設非營業日，仍可查看或關閉）";
+      els.toggleDayCloseBtn.textContent = "關閉整天";
+      els.toggleDayCloseBtn.className = "small danger";
+    } else {
+      els.dayPanelSub.textContent = confirmedAll.length
+        ? "當日共有 " + confirmedAll.length + " 筆已確認預約"
+        : "當日目前無已確認預約";
+      els.toggleDayCloseBtn.textContent = "關閉整天";
+      els.toggleDayCloseBtn.className = "small danger";
+    }
+
+    els.daySlotList.innerHTML = "";
+    var slots = config.timeSlots || ["16:00", "17:00", "20:00"];
+    slots.forEach(function (slot) {
+      var row = document.createElement("div");
+      row.className = "slot-row";
+
+      var confirmedHere = findConfirmedBookingsOn(selectedCalDate, slot);
+      var pendingHere = findPendingBookingsOn(selectedCalDate, slot);
+      var slotClosed = isSlotClosed(selectedCalDate, slot);
+
+      var timeEl = document.createElement("strong");
+      timeEl.className = "slot-time";
+      timeEl.textContent = slot;
+      row.appendChild(timeEl);
+
+      var info = document.createElement("div");
+      info.className = "slot-info";
+
+      if (confirmedHere.length) {
+        row.classList.add("is-booked");
+        var b = confirmedHere[0];
+        var pill = document.createElement("span");
+        pill.className = "badge badge-confirmed";
+        pill.textContent = "已確認（已鎖定）";
+        info.appendChild(pill);
+        var txt = document.createElement("span");
+        txt.className = "slot-detail";
+        txt.textContent = (b.name || "客人") + "・" + (b.service || "") + "・" + NB.formatPrice(b.price_jpy);
+        info.appendChild(txt);
+      } else if (isDayClosed || slotClosed) {
+        row.classList.add("is-closed");
+        var cPill = document.createElement("span");
+        cPill.className = "badge badge-cancelled";
+        cPill.textContent = isDayClosed ? "整天已關閉" : "此時段已關閉";
+        info.appendChild(cPill);
+      } else {
+        var oPill = document.createElement("span");
+        oPill.className = "badge badge-open";
+        oPill.textContent = "可預約";
+        info.appendChild(oPill);
+        if (pendingHere.length) {
+          var pNote = document.createElement("span");
+          pNote.className = "slot-detail";
+          pNote.textContent = "待確認希望：" + pendingHere.map(function (p) { return p.name; }).join("、");
+          info.appendChild(pNote);
+        }
+      }
+      row.appendChild(info);
+
+      var actionBtn = document.createElement("button");
+      actionBtn.type = "button";
+      actionBtn.className = "small";
+      if (isDayClosed) {
+        actionBtn.textContent = "整天已關閉";
+        actionBtn.disabled = true;
+      } else if (slotClosed) {
+        actionBtn.textContent = "重新開放";
+        actionBtn.addEventListener("click", function () {
+          var next = Object.assign({}, closedSlotsCopy);
+          next[selectedCalDate] = (next[selectedCalDate] || []).filter(function (s) { return s !== slot; });
+          closedSlotsCopy = NB.saveLocalClosedSlots(next);
+          renderCalendar();
+          renderDayPanel();
+          showCalMessage("已重新開放 " + NB.formatDate(selectedCalDate) + " " + slot + "。", "ok");
+          autoSyncLocksToGithub();
+        });
+      } else {
+        actionBtn.textContent = "關閉此時段";
+        actionBtn.classList.add("danger");
+        actionBtn.addEventListener("click", function () {
+          var booked = findConfirmedBookingsOn(selectedCalDate, slot);
+          if (booked.length) {
+            showAlertModal(
+              "此時段已有預約",
+              NB.formatDate(selectedCalDate) + " " + slot + " 已有「" +
+              (booked[0].name || "客人") + "」的已確認預約，無法關閉！"
+            );
+            return;
+          }
+          var next = Object.assign({}, closedSlotsCopy);
+          var list = (next[selectedCalDate] || []).slice();
+          if (list.indexOf(slot) === -1) list.push(slot);
+          next[selectedCalDate] = list;
+          closedSlotsCopy = NB.saveLocalClosedSlots(next);
+          renderCalendar();
+          renderDayPanel();
+          showCalMessage("已關閉 " + NB.formatDate(selectedCalDate) + " " + slot + "。", "info");
+          autoSyncLocksToGithub();
+        });
+      }
+      row.appendChild(actionBtn);
+      els.daySlotList.appendChild(row);
+    });
+  }
+
+  els.toggleDayCloseBtn.addEventListener("click", function () {
+    if (!selectedCalDate) return;
+    if (closedDatesCopyHas(selectedCalDate)) {
+      closedWorkingCopy = NB.saveLocalClosedDates(
+        closedWorkingCopy.filter(function (d) { return d !== selectedCalDate; })
+      );
+      renderCalendar();
+      renderDayPanel();
+      showCalMessage("已重新開放 " + NB.formatDate(selectedCalDate) + "。", "ok");
+      autoSyncLocksToGithub();
+      return;
+    }
+
+    var bookedOnDay = findConfirmedBookingsOn(selectedCalDate);
+    if (bookedOnDay.length) {
+      var detail = bookedOnDay.map(function (b) {
+        var s = getActiveSlot(b);
+        return s.time + " " + (b.name || "客人");
+      }).join("、");
+      showAlertModal(
+        "此時段已有預約",
+        NB.formatDate(selectedCalDate) + " 已有已確認的預約（" + detail + "），無法關閉這一天！"
+      );
+      return;
+    }
+
+    closedWorkingCopy = NB.saveLocalClosedDates(closedWorkingCopy.concat(selectedCalDate));
+    renderCalendar();
+    renderDayPanel();
+    showCalMessage("已關閉整天：" + NB.formatDate(selectedCalDate) + "。", "info");
+    autoSyncLocksToGithub();
+  });
+
+  els.calPrev.addEventListener("click", function () {
+    calMonth--;
+    if (calMonth < 0) { calMonth = 11; calYear--; }
+    renderCalendar();
+  });
+  els.calNext.addEventListener("click", function () {
+    calMonth++;
+    if (calMonth > 11) { calMonth = 0; calYear++; }
+    renderCalendar();
+  });
+  els.calToday.addEventListener("click", function () {
+    var t = new Date();
+    calYear = t.getFullYear();
+    calMonth = t.getMonth();
+    selectedCalDate = NB.todayString();
+    renderCalendar();
+    renderDayPanel();
+  });
+
+  // ---------- 紀錄列表與 3 個時間選項 ----------
   function sortedRecords() {
     return NB.getRecords().slice().sort(function (a, b) {
-      var ka = (a.preferred_date || "9999-99-99") + " " + (a.preferred_time || "");
-      var kb = (b.preferred_date || "9999-99-99") + " " + (b.preferred_time || "");
+      var sa = getActiveSlot(a);
+      var sb = getActiveSlot(b);
+      var ka = (sa.date || "9999-99-99") + " " + (sa.time || "");
+      var kb = (sb.date || "9999-99-99") + " " + (sb.time || "");
       return ka < kb ? -1 : ka > kb ? 1 : 0;
     });
   }
@@ -40,7 +453,8 @@
     var today = NB.todayString();
     els.statTotal.textContent = records.length;
     els.statUpcoming.textContent = records.filter(function (r) {
-      return r.preferred_date >= today && r.status !== "已取消";
+      var s = getActiveSlot(r);
+      return r.status === "已確認" && s.date >= today;
     }).length;
     els.statPending.textContent = records.filter(function (r) {
       return r.status === "待確認";
@@ -56,16 +470,72 @@
     img.src = dataUrl;
     img.style.cssText = "max-width:100%;max-height:100%;border-radius:12px";
     overlay.appendChild(img);
-    overlay.addEventListener("click", function () { overlay.remove(); });
+    function closeOverlay() {
+      overlay.remove();
+      document.removeEventListener("keydown", onKeyDown);
+    }
+    function onKeyDown(e) {
+      if (e.key === "Escape") closeOverlay();
+    }
+    overlay.addEventListener("click", closeOverlay);
+    document.addEventListener("keydown", onKeyDown);
     document.body.appendChild(overlay);
   }
 
+  function updateRecordStatus(record, newStatus) {
+    var all = NB.getRecords();
+    var target = all.find(function (r) { return r.id === record.id; });
+    if (!target) return;
+    var active = getActiveSlot(target);
+
+    if (newStatus === "已確認" && active.date && active.time) {
+      var conflict = findConfirmedBookingsOn(active.date, active.time).filter(function (r) {
+        return r.id !== target.id;
+      });
+      if (conflict.length) {
+        showAlertModal(
+          "此時段已有預約",
+          NB.formatDate(active.date) + " " + active.time + " 已有「" +
+          (conflict[0].name || "其他客人") + "」的已確認預約，請改選其他希望時間！"
+        );
+        renderRecords();
+        return;
+      }
+      if (closedDatesCopyHas(active.date) || isSlotClosed(active.date, active.time)) {
+        showAlertModal(
+          "此時段已關閉",
+          NB.formatDate(active.date) + " " + active.time + " 目前為關閉狀態，請先在行事曆重新開放或改選其他希望時間！"
+        );
+        renderRecords();
+        return;
+      }
+    }
+
+    target.status = newStatus;
+    NB.saveRecords(all);
+    recomputeBookedSlots();
+    renderRecords();
+    renderCalendar();
+    renderDayPanel();
+
+    syncActionToCloud("update_status", {
+      id: target.id,
+      status: newStatus,
+      confirmed_date: active.date,
+      confirmed_time: active.time
+    }, "已更新狀態並同步至雲端。");
+    autoSyncLocksToGithub();
+  }
+
   function renderRecords() {
-    var keyword = els.search.value.trim();
+    var keyword = els.search.value.trim().toLowerCase();
     var status = els.statusFilter.value;
     var records = sortedRecords().filter(function (r) {
       if (status && r.status !== status) return false;
-      if (keyword && (r.name + " " + r.service + " " + (r.customer_email || "")).indexOf(keyword) === -1) return false;
+      if (keyword) {
+        var hay = [r.id, r.name, r.service, r.customer_email, r.preferred_date].join(" ").toLowerCase();
+        if (hay.indexOf(keyword) === -1) return false;
+      }
       return true;
     });
 
@@ -93,8 +563,9 @@
       title.className = "title";
       title.textContent = record.name || "（未填名字）";
       var badge = document.createElement("span");
-      badge.className = "badge";
-      badge.textContent = record.status || "待確認";
+      var statusText = record.status || "待確認";
+      badge.className = "badge " + (STATUS_CLASS[statusText] || "badge-pending");
+      badge.textContent = statusText;
       title.appendChild(badge);
       main.appendChild(title);
 
@@ -105,19 +576,61 @@
         (record.customer_email ? "・" + record.customer_email : "");
       main.appendChild(meta);
 
-      var choices = [
-        [record.preferred_date, record.preferred_time],
-        [record.preferred_date_2, record.preferred_time_2],
-        [record.preferred_date_3, record.preferred_time_3]
-      ].filter(function (c) { return c[0]; });
-      if (choices.length) {
-        var choiceMeta = document.createElement("div");
-        choiceMeta.className = "meta";
-        choiceMeta.textContent = "希望時間：" + choices.map(function (c, i) {
-          return (i + 1) + ") " + NB.formatDate(c[0]) + " " + (c[1] || "");
-        }).join("　");
-        main.appendChild(choiceMeta);
+      // 3 個希望時間選項（可點選決定要確認哪一個時段）
+      var choices = getChoicesArray(record);
+      var selectedIdx = getChoiceIndexFor(record);
+      var hasAnyChoice = choices.some(function (c) { return c.date; });
+      if (hasAnyChoice) {
+        var choicesWrap = document.createElement("div");
+        choicesWrap.className = "choice-options";
+
+        choices.forEach(function (c, idx) {
+          if (!c.date) return;
+          var label = document.createElement("label");
+          label.className = "choice-pill";
+          if (idx === selectedIdx) label.classList.add("is-selected");
+
+          var radio = document.createElement("input");
+          radio.type = "radio";
+          radio.name = "choice-" + record.id;
+          radio.value = String(idx);
+          radio.checked = idx === selectedIdx;
+
+          radio.addEventListener("change", function () {
+            setChoiceIndexFor(record.id, idx);
+            if (record.status === "已確認") {
+              updateRecordStatus(record, "已確認");
+            } else {
+              renderRecords();
+            }
+          });
+
+          label.appendChild(radio);
+          var textSpan = document.createElement("span");
+          textSpan.textContent = "希望" + (idx + 1) + "：" + NB.formatDate(c.date) + " " + (c.time || "");
+          label.appendChild(textSpan);
+
+          if (c.date && c.time) {
+            var otherBooked = findConfirmedBookingsOn(c.date, c.time).some(function (r) {
+              return r.id !== record.id;
+            });
+            if (otherBooked) {
+              var warn = document.createElement("em");
+              warn.className = "pill-warn";
+              warn.textContent = "已滿";
+              label.appendChild(warn);
+            } else if (closedDatesCopyHas(c.date) || isSlotClosed(c.date, c.time)) {
+              var closedEm = document.createElement("em");
+              closedEm.className = "pill-warn";
+              closedEm.textContent = "休";
+              label.appendChild(closedEm);
+            }
+          }
+          choicesWrap.appendChild(label);
+        });
+        main.appendChild(choicesWrap);
       }
+
       if (record.note) {
         var noteMeta = document.createElement("div");
         noteMeta.className = "meta";
@@ -135,6 +648,17 @@
       var actions = document.createElement("div");
       actions.className = "actions";
 
+      if (record.status === "待確認" && hasAnyChoice) {
+        var confirmBtn = document.createElement("button");
+        confirmBtn.type = "button";
+        confirmBtn.className = "small confirm-btn";
+        confirmBtn.textContent = "確認此時段";
+        confirmBtn.addEventListener("click", function () {
+          updateRecordStatus(record, "已確認");
+        });
+        actions.appendChild(confirmBtn);
+      }
+
       var select = document.createElement("select");
       STATUSES.forEach(function (s) {
         var opt = document.createElement("option");
@@ -144,16 +668,7 @@
         select.appendChild(opt);
       });
       select.addEventListener("change", function () {
-        var newStatus = select.value;
-        var all = NB.getRecords();
-        var target = all.find(function (r) { return r.id === record.id; });
-        if (target) {
-          target.status = newStatus;
-          NB.saveRecords(all);
-          renderRecords();
-          renderStats();
-          syncActionToCloud("update_status", { id: record.id, status: newStatus }, "已同步狀態至雲端。");
-        }
+        updateRecordStatus(record, select.value);
       });
       actions.appendChild(select);
 
@@ -164,9 +679,12 @@
       del.addEventListener("click", function () {
         if (!confirm("確定刪除 " + (record.name || "") + " 這筆紀錄？")) return;
         NB.saveRecords(NB.getRecords().filter(function (r) { return r.id !== record.id; }));
+        recomputeBookedSlots();
         renderRecords();
-        renderStats();
+        renderCalendar();
+        renderDayPanel();
         syncActionToCloud("delete", { id: record.id }, "已從雲端刪除該筆紀錄。");
+        autoSyncLocksToGithub();
       });
       actions.appendChild(del);
 
@@ -181,7 +699,7 @@
   els.search.addEventListener("input", renderRecords);
   els.statusFilter.addEventListener("change", renderRecords);
 
-  // ---------- 匯出／匯入 ----------
+  // ---------- 匯出 CSV & 解析 ----------
   function csvEscape(value) {
     var text = String(value == null ? "" : value);
     return /[",\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
@@ -198,28 +716,6 @@
     });
     NB.download("nail-bookings.csv", "\uFEFF" + lines.join("\n"), "text/csv;charset=utf-8");
   });
-
-  document.getElementById("exportJson").addEventListener("click", function () {
-    NB.download("nail-bookings.json",
-      JSON.stringify(NB.getRecords(), null, 2), "application/json");
-  });
-
-  function parseCsv(text) {
-    var rows = [], row = [], cell = "", inQuotes = false;
-    for (var i = 0; i < text.length; i++) {
-      var ch = text[i];
-      if (inQuotes) {
-        if (ch === '"' && text[i + 1] === '"') { cell += '"'; i++; }
-        else if (ch === '"') inQuotes = false;
-        else cell += ch;
-      } else if (ch === '"') inQuotes = true;
-      else if (ch === ",") { row.push(cell); cell = ""; }
-      else if (ch === "\n") { row.push(cell); rows.push(row); row = []; cell = ""; }
-      else if (ch !== "\r") cell += ch;
-    }
-    if (cell || row.length) { row.push(cell); rows.push(row); }
-    return rows.filter(function (r) { return r.some(function (c) { return c.trim(); }); });
-  }
 
   function normalizeRecord(raw) {
     if (Array.isArray(raw) || (raw && raw["0"] !== undefined)) {
@@ -266,52 +762,6 @@
       image_data_url: raw.image_data_url || ""
     };
   }
-
-  function importRecords(incoming) {
-    var existing = NB.getRecords();
-    var seen = new Set(existing.map(function (r) {
-      return r.id + "|" + r.name + "|" + r.preferred_date + "|" +
-        r.preferred_time + "|" + r.submitted_at;
-    }));
-    var added = 0;
-    incoming.forEach(function (raw) {
-      var record = normalizeRecord(raw);
-      var key = record.id + "|" + record.name + "|" + record.preferred_date + "|" +
-        record.preferred_time + "|" + record.submitted_at;
-      if (!seen.has(key)) { existing.push(record); seen.add(key); added++; }
-    });
-    NB.saveRecords(existing);
-    renderRecords();
-    showMessage("匯入完成，新增 " + added + " 筆（重複的已略過）。", "ok");
-  }
-
-  var importFile = document.getElementById("importFile");
-  document.getElementById("importBtn").addEventListener("click", function () {
-    importFile.click();
-  });
-  importFile.addEventListener("change", async function () {
-    var file = importFile.files[0];
-    if (!file) return;
-    try {
-      var text = await file.text();
-      if (file.name.toLowerCase().endsWith(".json")) {
-        var data = JSON.parse(text);
-        importRecords(Array.isArray(data) ? data : (data.records || []));
-      } else {
-        var rows = parseCsv(text.replace(/^\uFEFF/, ""));
-        var headers = rows[0].map(function (h) { return h.trim(); });
-        var records = rows.slice(1).map(function (row) {
-          var obj = {};
-          headers.forEach(function (h, i) { obj[h] = (row[i] || "").trim(); });
-          return obj;
-        });
-        importRecords(records);
-      }
-    } catch (e) {
-      showMessage("匯入失敗，請確認檔案格式是 CSV 或 JSON。", "error");
-    }
-    importFile.value = "";
-  });
 
   // ---------- 手動新增 ----------
   var mService = document.getElementById("mService");
@@ -361,6 +811,8 @@
     e.target.reset();
     mPrice.value = config.priceDefault || config.priceMin;
     renderRecords();
+    renderCalendar();
+    renderDayPanel();
     showMessage("已新增一筆紀錄。", "ok");
     syncActionToCloud("add", {
       id: newRecord.id,
@@ -376,118 +828,7 @@
     }, "已新增並同步至雲端。");
   });
 
-  // ---------- 可預約日期範圍（店家設定） ----------
-  var startOffsetInput = document.getElementById("bookingStartOffset");
-  var windowInput = document.getElementById("bookingWindow");
-  var settingsNote = document.getElementById("bookingSettingsNote");
-  function currentBookingSettings() {
-    return {
-      bookingStartOffsetDays: Math.max(0, Number(startOffsetInput.value) || 0),
-      bookingWindowDays: Math.max(1, Number(windowInput.value) || 60)
-    };
-  }
-  function showBookingSettings(settings) {
-    startOffsetInput.value = settings.bookingStartOffsetDays;
-    windowInput.value = settings.bookingWindowDays;
-    var start = new Date();
-    start.setDate(start.getDate() + settings.bookingStartOffsetDays);
-    var end = new Date(start);
-    end.setDate(end.getDate() + settings.bookingWindowDays - 1);
-    function fmt(d) {
-      return d.getFullYear() + "/" + (d.getMonth() + 1) + "/" + d.getDate();
-    }
-    settingsNote.textContent =
-      "目前開放範圍：" + fmt(start) + " ～ " + fmt(end) + "（週一至週五，關閉日除外）";
-  }
-  NB.fetchBookingSettings().then(showBookingSettings);
-  document.getElementById("saveBookingSettings").addEventListener("click", function () {
-    var settings = currentBookingSettings();
-    NB.saveLocalBookingSettings(settings);
-    showBookingSettings(settings);
-    settingsNote.textContent += "。已儲存，這台裝置的表單立刻生效。";
-  });
-  document.getElementById("downloadBookingSettings").addEventListener("click", function () {
-    var settings = currentBookingSettings();
-    NB.saveLocalBookingSettings(settings);
-    NB.download("booking-settings.json",
-      JSON.stringify(settings, null, 2) + "\n", "application/json");
-  });
-
-  // ---------- 關閉日期 ----------
-  var closedWorkingCopy = NB.getLocalClosedDates();
-
-  function renderClosed() {
-    els.closedList.innerHTML = "";
-    if (!closedWorkingCopy.length) {
-      var span = document.createElement("span");
-      span.className = "note";
-      span.textContent = "目前沒有關閉的日期。";
-      els.closedList.appendChild(span);
-      return;
-    }
-    closedWorkingCopy.forEach(function (date) {
-      var chip = document.createElement("span");
-      chip.className = "closed-chip";
-      chip.appendChild(document.createTextNode(NB.formatDate(date)));
-      var btn = document.createElement("button");
-      btn.type = "button";
-      btn.textContent = "×";
-      btn.title = "取消關閉";
-      btn.addEventListener("click", function () {
-        closedWorkingCopy = NB.saveLocalClosedDates(
-          closedWorkingCopy.filter(function (d) { return d !== date; })
-        );
-        renderClosed();
-      });
-      chip.appendChild(btn);
-      els.closedList.appendChild(chip);
-    });
-  }
-
-  // 第一次開啟時，把 closed-dates.json 的內容載入工作副本
-  NB.fetchClosedDates().then(function (dates) {
-    if (!closedWorkingCopy.length && dates.length) {
-      closedWorkingCopy = NB.saveLocalClosedDates(dates);
-    }
-    renderClosed();
-  });
-  renderClosed();
-
-  document.getElementById("addClosedDate").addEventListener("click", function () {
-    var date = els.closeDateInput.value;
-    if (!date) return;
-    closedWorkingCopy = NB.saveLocalClosedDates(closedWorkingCopy.concat(date));
-    els.closeDateInput.value = "";
-    renderClosed();
-    showMessage(NB.formatDate(date) + " 已關閉。記得下載 closed-dates.json 放回 GitHub，客人才會同步看到。", "info");
-  });
-
-  document.getElementById("downloadClosed").addEventListener("click", function () {
-    NB.download("closed-dates.json",
-      JSON.stringify({ closedDates: closedWorkingCopy }, null, 2) + "\n",
-      "application/json");
-  });
-
-  var importClosedFile = document.getElementById("importClosedFile");
-  document.getElementById("importClosedBtn").addEventListener("click", function () {
-    importClosedFile.click();
-  });
-  importClosedFile.addEventListener("change", async function () {
-    var file = importClosedFile.files[0];
-    if (!file) return;
-    try {
-      var data = JSON.parse(await file.text());
-      var list = Array.isArray(data) ? data : (data.closedDates || []);
-      closedWorkingCopy = NB.saveLocalClosedDates(list);
-      renderClosed();
-      showMessage("已匯入 " + closedWorkingCopy.length + " 個關閉日期。", "ok");
-    } catch (e) {
-      showMessage("匯入失敗，請確認是 closed-dates.json 格式。", "error");
-    }
-    importClosedFile.value = "";
-  });
-
-  // ---------- GitHub 線上同步 ----------
+  // ---------- GitHub 線上同步（closed-dates.json 含整天公休＋關閉時段＋已確認預約） ----------
   var GH_KEY = "nailBooking.githubSync.v1";
   var ghRepoInput = document.getElementById("ghRepo");
   var ghBranchInput = document.getElementById("ghBranch");
@@ -497,27 +838,30 @@
   function loadGhConnection() {
     try {
       var raw = localStorage.getItem(GH_KEY);
-      if (!raw) return;
+      if (!raw) return { repo: "", branch: "main", token: "" };
       var saved = JSON.parse(raw);
-      ghRepoInput.value = saved.repo || "";
-      ghBranchInput.value = saved.branch || "main";
-      ghTokenInput.value = saved.token || "";
-    } catch (e) { /* 忽略 */ }
+      if (ghRepoInput) ghRepoInput.value = saved.repo || "";
+      if (ghBranchInput) ghBranchInput.value = saved.branch || "main";
+      if (ghTokenInput) ghTokenInput.value = saved.token || "";
+      return {
+        repo: saved.repo || "",
+        branch: saved.branch || "main",
+        token: saved.token || ""
+      };
+    } catch (e) {
+      return { repo: "", branch: "main", token: "" };
+    }
   }
+
   function saveGhConnection() {
     var conn = {
-      repo: ghRepoInput.value.trim(),
-      branch: ghBranchInput.value.trim() || "main",
-      token: ghTokenInput.value.trim()
+      repo: ghRepoInput ? ghRepoInput.value.trim() : "",
+      branch: (ghBranchInput ? ghBranchInput.value.trim() : "") || "main",
+      token: ghTokenInput ? ghTokenInput.value.trim() : ""
     };
     localStorage.setItem(GH_KEY, JSON.stringify(conn));
     return conn;
   }
-  loadGhConnection();
-  document.getElementById("saveGhConnection").addEventListener("click", function () {
-    saveGhConnection();
-    ghSyncNote.textContent = "連線設定已儲存在這台裝置。";
-  });
 
   function toBase64(text) {
     var bytes = new TextEncoder().encode(text);
@@ -534,19 +878,13 @@
       "X-GitHub-Api-Version": "2022-11-28"
     };
     var sha = null;
-    var getRes = await fetch(api + "?ref=" + encodeURIComponent(conn.branch),
-      { headers: headers });
+    var getRes = await fetch(api + "?ref=" + encodeURIComponent(conn.branch), { headers: headers });
     if (getRes.ok) {
-      var existing = await getRes.json();
-      sha = existing.sha || null;
+      sha = (await getRes.json()).sha || null;
     } else if (getRes.status !== 404) {
-      throw new Error(path + " 讀取失敗（HTTP " + getRes.status + "），請確認 repo 名稱與 token 權限。");
+      throw new Error(path + " 讀取失敗（HTTP " + getRes.status + "）");
     }
-    var body = {
-      message: message,
-      content: toBase64(content),
-      branch: conn.branch
-    };
+    var body = { message: message, content: toBase64(content), branch: conn.branch };
     if (sha) body.sha = sha;
     var putRes = await fetch(api, {
       method: "PUT",
@@ -556,152 +894,63 @@
     if (!putRes.ok) {
       var detail = "";
       try { detail = (await putRes.json()).message || ""; } catch (e) { /* 忽略 */ }
-      throw new Error(path + " 同步失敗（HTTP " + putRes.status + "）" +
-        (detail ? "：" + detail : ""));
+      throw new Error(path + " 同步失敗（HTTP " + putRes.status + "）" + (detail ? "：" + detail : ""));
     }
   }
 
-  document.getElementById("syncOnline").addEventListener("click", async function () {
-    var conn = saveGhConnection();
-    if (!/^[^/\s]+\/[^/\s]+$/.test(conn.repo)) {
-      ghSyncNote.textContent = "請先填 GitHub repo，格式 owner/repo。";
+  function buildLocksJson() {
+    return JSON.stringify({
+      closedDates: closedWorkingCopy,
+      closedSlots: closedSlotsCopy,
+      bookedSlots: bookedSlotsCopy
+    }, null, 2) + "\n";
+  }
+
+  async function syncLocksToGithub(manual) {
+    var conn = manual ? saveGhConnection() : loadGhConnection();
+    if (!/^[^/\s]+\/[^/\s]+$/.test(conn.repo) || !conn.token) {
+      if (manual && ghSyncNote) ghSyncNote.textContent = "請先填寫 GitHub repo（owner/repo）與 Token。";
       return;
     }
-    if (!conn.token) {
-      ghSyncNote.textContent = "請先填 GitHub Token。";
-      return;
-    }
-    var btn = this;
-    btn.disabled = true;
-    ghSyncNote.textContent = "同步中…";
+    if (ghSyncNote) ghSyncNote.textContent = "正在同步鎖定時段到 GitHub…";
     try {
-      var settings = currentBookingSettings();
-      NB.saveLocalBookingSettings(settings);
-      await githubPutFile(conn, "booking-settings.json",
-        JSON.stringify(settings, null, 2) + "\n",
-        "Update booking date range from admin page");
-      await githubPutFile(conn, "closed-dates.json",
-        JSON.stringify({ closedDates: NB.getLocalClosedDates() }, null, 2) + "\n",
-        "Update closed dates from admin page");
-      ghSyncNote.textContent =
-        "同步完成！GitHub Pages 約 1 分鐘後更新，客人重新整理表單就會讀到新設定。";
-    } catch (err) {
-      ghSyncNote.textContent = err.message || "同步失敗，請確認設定後再試。";
-    } finally {
-      btn.disabled = false;
-    }
-  });
-
-  // ---------- Make 串聯檢查 ----------
-  var webhookStatus = document.getElementById("webhookStatus");
-  var makeMessage = document.getElementById("makeMessage");
-  var sendTestBtn = document.getElementById("sendTestToMake");
-  var sendTestNoImageBtn = document.getElementById("sendTestNoImageToMake");
-
-  function showMakeMessage(text, kind) {
-    makeMessage.textContent = text;
-    makeMessage.className = "message show " + (kind || "info");
-  }
-
-  if (config.makeWebhookUrl) {
-    var host = "";
-    try { host = new URL(config.makeWebhookUrl).host; } catch (e) { host = ""; }
-    webhookStatus.textContent =
-      "Make webhook 已設定" + (host ? "（" + host + "）" : "") + "。";
-  } else {
-    webhookStatus.textContent =
-      "Make webhook 尚未設定：請先把 Make 的 Custom webhook 網址填進 assets/config.js 的 makeWebhookUrl。";
-    sendTestBtn.disabled = true;
-    if (sendTestNoImageBtn) sendTestNoImageBtn.disabled = true;
-  }
-
-  function makeTestImage() {
-    return new Promise(function (resolve) {
-      var canvas = document.createElement("canvas");
-      canvas.width = 400;
-      canvas.height = 300;
-      var ctx = canvas.getContext("2d");
-      ctx.fillStyle = "#fbe9ee";
-      ctx.fillRect(0, 0, 400, 300);
-      ctx.fillStyle = "#a94f6d";
-      ctx.font = "bold 28px sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("Make 測試圖片", 200, 145);
-      ctx.font = "18px sans-serif";
-      ctx.fillText("reference_image", 200, 180);
-      if (canvas.toBlob) {
-        canvas.toBlob(function (blob) { resolve(blob); }, "image/png");
-      } else {
-        resolve(null);
+      await githubPutFile(conn, "closed-dates.json", buildLocksJson(), "Update schedule locks from admin page");
+      if (ghSyncNote) {
+        ghSyncNote.textContent = "已同步鎖定時段至 GitHub（約 1 分鐘後新客戶表單會同步鎖定）。";
       }
-    });
-  }
-
-  async function sendTestToMake(withImage, btn) {
-    if (!config.makeWebhookUrl) return;
-    var originalText = btn.textContent;
-    sendTestBtn.disabled = true;
-    if (sendTestNoImageBtn) sendTestNoImageBtn.disabled = true;
-    btn.textContent = "送出中…";
-    makeMessage.className = "message";
-
-    function weekdayStr(offset) {
-      var d = new Date();
-      d.setDate(d.getDate() + offset);
-      while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1);
-      return d.getFullYear() + "-" +
-        String(d.getMonth() + 1).padStart(2, "0") + "-" +
-        String(d.getDate()).padStart(2, "0");
-    }
-    var slots = config.timeSlots || ["16:00", "17:00", "20:00"];
-
-    var body = new FormData();
-    body.append("id", "test-" + NB.makeId());
-    body.append("name", withImage
-      ? "測試客人（Make串聯檢查・有圖）"
-      : "測試客人（Make串聯檢查・無圖）");
-    body.append("customer_email", config.testCustomerEmail || "");
-    body.append("service", (config.services || ["單色凝膠"])[0]);
-    body.append("price_jpy", String(config.priceDefault || 1500));
-    body.append("preferred_date", weekdayStr(1));
-    body.append("preferred_time", slots[0]);
-    body.append("preferred_date_2", weekdayStr(2));
-    body.append("preferred_time_2", slots[1] || slots[0]);
-    body.append("preferred_date_3", weekdayStr(3));
-    body.append("preferred_time_3", slots[2] || slots[0]);
-    body.append("note", "測試備註（特殊需求）");
-    body.append("submitted_at", new Date().toISOString());
-    if (withImage) {
-      var imageBlob = await makeTestImage();
-      if (imageBlob) body.append("reference_image", imageBlob, "test-reference.png");
-    }
-
-    try {
-      var res = await fetch(config.makeWebhookUrl, { method: "POST", body: body });
-      if (!res.ok) throw new Error("webhook responded " + res.status);
-      showMakeMessage(withImage
-        ? "有圖測試資料已送出。抓欄位時確認 14 個欄位都有被辨識；" +
-          "情境啟用後則檢查試算表、客人確認信，以及店家通知信的附件。"
-        : "無圖測試資料已送出。情境啟用後檢查試算表、客人確認信，" +
-          "以及店家通知信（這封不應有附件，也不應報錯）。", "ok");
-    } catch (e) {
-      showMakeMessage(
-        "送出失敗，請確認 config.js 裡的 makeWebhookUrl 正確、Make 情境有在等待或已啟用。", "error");
-    } finally {
-      sendTestBtn.disabled = false;
-      if (sendTestNoImageBtn) sendTestNoImageBtn.disabled = false;
-      btn.textContent = originalText;
+    } catch (err) {
+      if (ghSyncNote) ghSyncNote.textContent = err.message || "GitHub 同步失敗。";
     }
   }
 
-  sendTestBtn.addEventListener("click", function () {
-    sendTestToMake(true, sendTestBtn);
+  function autoSyncLocksToGithub() {
+    syncLocksToGithub(false);
+  }
+
+  loadGhConnection();
+  document.getElementById("saveGhConnection").addEventListener("click", function () {
+    saveGhConnection();
+    ghSyncNote.textContent = "連線設定已儲存在這台裝置。";
   });
-  if (sendTestNoImageBtn) {
-    sendTestNoImageBtn.addEventListener("click", function () {
-      sendTestToMake(false, sendTestNoImageBtn);
-    });
-  }
+  document.getElementById("syncOnline").addEventListener("click", function () {
+    syncLocksToGithub(true);
+  });
+  document.getElementById("downloadClosed").addEventListener("click", function () {
+    NB.download("closed-dates.json", buildLocksJson(), "application/json");
+  });
+
+  // 初次載入合併 closed-dates.json
+  NB.fetchScheduleLocks().then(function (locks) {
+    if (!closedWorkingCopy.length && locks.closedDates.length) {
+      closedWorkingCopy = NB.saveLocalClosedDates(locks.closedDates);
+    }
+    if (!Object.keys(closedSlotsCopy).length && Object.keys(locks.closedSlots).length) {
+      closedSlotsCopy = NB.saveLocalClosedSlots(locks.closedSlots);
+    }
+    recomputeBookedSlots();
+    renderCalendar();
+    renderDayPanel();
+  });
 
   // ---------- 店家登入與雲端紀錄雙向同步（Make + Google 試算表） ----------
   var AUTH_KEY = "nailBooking.adminAuth.v1";
@@ -713,7 +962,6 @@
   var loginPassword = document.getElementById("loginPassword");
   var loginBtn = document.getElementById("loginBtn");
   var loginMessage = document.getElementById("loginMessage");
-  var cloudSyncNote = document.getElementById("cloudSyncNote");
 
   function showLoginMessage(text, kind) {
     if (!loginMessage) return;
@@ -775,7 +1023,6 @@
     try {
       return JSON.parse(text);
     } catch (e) {
-      // Make 若未設定 Fallback 回 401，驗證失敗時預設會回純文字 "Accepted"
       if (action === "list") {
         throw new Error("帳號或密碼錯誤（Make 驗證未通過）");
       }
@@ -797,7 +1044,6 @@
       if (!silent) showMessage("assets/config.js 尚未設定 cloudSyncWebhookUrl。", "info");
       return false;
     }
-    if (!silent && cloudSyncNote) cloudSyncNote.textContent = "正在從雲端載入紀錄…";
 
     var data = await callCloudSync("list", {}, overrideCreds);
     var list = Array.isArray(data) ? data : (data && Array.isArray(data.records) ? data.records : null);
@@ -818,10 +1064,11 @@
       return rec;
     });
     NB.saveRecords(merged);
+    recomputeBookedSlots();
     renderRecords();
-    var msg = "已從雲端同步 " + merged.length + " 筆紀錄。";
-    if (cloudSyncNote) cloudSyncNote.textContent = msg;
-    if (!silent) showMessage(msg, "ok");
+    renderCalendar();
+    renderDayPanel();
+    if (!silent) showMessage("已從雲端同步 " + merged.length + " 筆紀錄。", "ok");
     return true;
   }
 
@@ -838,7 +1085,10 @@
       if (!config.cloudSyncWebhookUrl) {
         saveAuth({ username: username, password: password });
         setLoggedInUI(true);
+        recomputeBookedSlots();
         renderRecords();
+        renderCalendar();
+        renderDayPanel();
         return;
       }
       loginBtn.disabled = true;
@@ -866,31 +1116,20 @@
     });
   }
 
-  if (document.getElementById("pullCloudBtn")) {
-    document.getElementById("pullCloudBtn").addEventListener("click", function () {
-      pullFromCloud(false).catch(function (err) {
-        var errMsg = "雲端載入失敗：" + (err.message || "請確認 Make 情境狀態。");
-        if (cloudSyncNote) cloudSyncNote.textContent = errMsg;
-        showMessage(errMsg, "error");
-      });
+  document.getElementById("pullCloudTop").addEventListener("click", function () {
+    pullFromCloud(false).catch(function (err) {
+      showMessage("雲端載入失敗：" + (err.message || "請確認 Make 情境狀態。"), "error");
     });
-  }
-  if (document.getElementById("pullCloudTop")) {
-    document.getElementById("pullCloudTop").addEventListener("click", function () {
-      pullFromCloud(false).catch(function (err) {
-        var errMsg = "雲端載入失敗：" + (err.message || "請確認 Make 情境狀態。");
-        if (cloudSyncNote) cloudSyncNote.textContent = errMsg;
-        showMessage(errMsg, "error");
-      });
-    });
-  }
+  });
 
-  // 初始化登入狀態
   (async function initAuth() {
     var saved = loadAuth();
     if (!config.cloudSyncWebhookUrl) {
       setLoggedInUI(true);
+      recomputeBookedSlots();
       renderRecords();
+      renderCalendar();
+      renderDayPanel();
       return;
     }
     if (!saved) {

@@ -1,5 +1,21 @@
 # Changelog
 
+## v1.3.0 (2026-12-16) 店家美化行事曆、3 選 1 確認時段與時段鎖定防呆
+
+### 1. 紀錄頁簡化與美化行事曆 (`admin.html`、`assets/admin.js`、`assets/styles.css`)
+- **改動內容**：
+  - 移除已無需手動操作的冗餘按鈕與卡片（`匯出 JSON`、`匯入 CSV／JSON`、舊版「關閉某天」與獨立「雲端雙向同步設定」卡片），並隱藏「可預約日期範圍」卡片。
+  - 預約紀錄卡片上的三個希望時間改為可點選的 3 個選項（`choice-pill`），支援一鍵「確認此時段」或切換狀態為「已確認」，並自動檢查時段衝突。
+  - 新增美化版「店家行事曆」月曆視圖：點選任一日期會展開當日預約時間表與「關閉整天／開放整天」及單一時段「關閉此時段／重新開放」按鈕。
+  - 若該日或該時段已有「已確認」的預約，按下關閉會跳出錯誤彈窗（「此時段已有預約」）提醒店家不能關閉，且不執行關閉動作。
+
+### 2. 新客戶表單連動鎖定 (`assets/common.js`、`assets/form.js`)
+- **改動內容**：
+  - `common.js` 新增 `getLocalClosedSlots`、`saveLocalClosedSlots`、`getLocalBookedSlots`、`saveLocalBookedSlots` 與 `fetchScheduleLocks()`，讓 `closed-dates.json` 同時支援 `closedDates`、`closedSlots`、`bookedSlots`。
+  - `form.js` 的 iOS 風格滾輪會依據選中日期即時過濾掉已確認預約（`bookedSlots`）與店家關閉（`closedSlots`）的時段，若整天皆滿則不顯示於日期滾輪，送出時也會再次阻擋衝突時段。
+
+---
+
 ## v1.2.2 (2026-12-16) 支援 Make Google Sheets 數字鍵值物件格式
 
 ### `assets/admin.js`

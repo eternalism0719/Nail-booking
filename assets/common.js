@@ -4,6 +4,8 @@
 
   var RECORDS_KEY = "nailBooking.records.v1";
   var CLOSED_KEY = "nailBooking.closedDates.v1";
+  var CLOSED_SLOTS_KEY = "nailBooking.closedSlots.v1";
+  var BOOKED_SLOTS_KEY = "nailBooking.bookedSlots.v1";
   var SETTINGS_KEY = "nailBooking.bookingSettings.v1";
 
   function loadJson(key, fallback) {
@@ -46,35 +48,96 @@
     return unique;
   }
 
-  // 讀取正式關閉日期：closed-dates.json（GitHub repo 裡的檔案）
-  // ＋ config 備用清單 ＋ 本機紀錄頁設定的日期（同一台裝置測試用）
-  // ＋ 選填的遠端 JSON。
-  async function fetchClosedDates() {
-    var config = window.NAIL_BOOKING_CONFIG || {};
-    var all = new Set(config.closedDates || []);
-    getLocalClosedDates().forEach(function (d) { all.add(d); });
+  function getLocalClosedSlots() {
+    var map = loadJson(CLOSED_SLOTS_KEY, {});
+    return map && typeof map === "object" && !Array.isArray(map) ? map : {};
+  }
 
-    try {
-      var res = await fetch("closed-dates.json", { cache: "no-store" });
-      if (res.ok) {
+  function saveLocalClosedSlots(map) {
+    var clean = {};
+    Object.keys(map || {}).forEach(function (date) {
+      var arr = Array.from(new Set(map[date] || [])).sort();
+      if (arr.length) clean[date] = arr;
+    });
+    saveJson(CLOSED_SLOTS_KEY, clean);
+    return clean;
+  }
+
+  function getLocalBookedSlots() {
+    var map = loadJson(BOOKED_SLOTS_KEY, {});
+    return map && typeof map === "object" && !Array.isArray(map) ? map : {};
+  }
+
+  function saveLocalBookedSlots(map) {
+    var clean = {};
+    Object.keys(map || {}).forEach(function (date) {
+      var arr = Array.from(new Set(map[date] || [])).sort();
+      if (arr.length) clean[date] = arr;
+    });
+    saveJson(BOOKED_SLOTS_KEY, clean);
+    return clean;
+  }
+
+  function mergeSlotMap(target, incoming) {
+    if (!incoming || typeof incoming !== "object" || Array.isArray(incoming)) return;
+    Object.keys(incoming).forEach(function (date) {
+      var list = Array.isArray(incoming[date]) ? incoming[date] : [];
+      if (!target[date]) target[date] = new Set();
+      list.forEach(function (slot) { target[date].add(slot); });
+    });
+  }
+
+  // 讀取完整排班鎖定狀態：closedDates（整天公休）、closedSlots（單一時段關閉）、bookedSlots（已確認預約）
+  async function fetchScheduleLocks() {
+    var config = window.NAIL_BOOKING_CONFIG || {};
+    var closedDatesSet = new Set(config.closedDates || []);
+    getLocalClosedDates().forEach(function (d) { closedDatesSet.add(d); });
+
+    var closedSlotsSetMap = {};
+    mergeSlotMap(closedSlotsSetMap, getLocalClosedSlots());
+
+    var bookedSlotsSetMap = {};
+    mergeSlotMap(bookedSlotsSetMap, getLocalBookedSlots());
+
+    async function loadFrom(url) {
+      try {
+        var res = await fetch(url, { cache: "no-store" });
+        if (!res.ok) return;
         var data = await res.json();
         var list = Array.isArray(data) ? data : (data.closedDates || []);
-        list.forEach(function (d) { all.add(d); });
-      }
-    } catch (e) { /* 用 file:// 開啟時讀不到，改用上面的清單 */ }
-
-    if (config.remoteClosedDatesUrl) {
-      try {
-        var res2 = await fetch(config.remoteClosedDatesUrl, { cache: "no-store" });
-        if (res2.ok) {
-          var data2 = await res2.json();
-          var list2 = Array.isArray(data2) ? data2 : (data2.closedDates || []);
-          list2.forEach(function (d) { all.add(d); });
+        list.forEach(function (d) { closedDatesSet.add(d); });
+        if (data && !Array.isArray(data)) {
+          mergeSlotMap(closedSlotsSetMap, data.closedSlots);
+          mergeSlotMap(bookedSlotsSetMap, data.bookedSlots);
         }
-      } catch (e) { /* 遠端讀不到就忽略 */ }
+      } catch (e) { /* 忽略 */ }
     }
 
-    return Array.from(all).sort();
+    await loadFrom("closed-dates.json");
+    if (config.remoteClosedDatesUrl) {
+      await loadFrom(config.remoteClosedDatesUrl);
+    }
+
+    var closedSlots = {};
+    Object.keys(closedSlotsSetMap).forEach(function (d) {
+      closedSlots[d] = Array.from(closedSlotsSetMap[d]).sort();
+    });
+    var bookedSlots = {};
+    Object.keys(bookedSlotsSetMap).forEach(function (d) {
+      bookedSlots[d] = Array.from(bookedSlotsSetMap[d]).sort();
+    });
+
+    return {
+      closedDates: Array.from(closedDatesSet).sort(),
+      closedSlots: closedSlots,
+      bookedSlots: bookedSlots
+    };
+  }
+
+  // 讀取正式關閉日期（向下相容）
+  async function fetchClosedDates() {
+    var locks = await fetchScheduleLocks();
+    return locks.closedDates;
   }
 
   // 可預約日期範圍設定：config 預設 ＋ booking-settings.json（GitHub 同步）
@@ -192,6 +255,11 @@
     addRecord: addRecord,
     getLocalClosedDates: getLocalClosedDates,
     saveLocalClosedDates: saveLocalClosedDates,
+    getLocalClosedSlots: getLocalClosedSlots,
+    saveLocalClosedSlots: saveLocalClosedSlots,
+    getLocalBookedSlots: getLocalBookedSlots,
+    saveLocalBookedSlots: saveLocalBookedSlots,
+    fetchScheduleLocks: fetchScheduleLocks,
     fetchClosedDates: fetchClosedDates,
     getLocalBookingSettings: getLocalBookingSettings,
     saveLocalBookingSettings: saveLocalBookingSettings,
