@@ -1,81 +1,84 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="ja">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>美甲預約表單</title>
-  <meta name="description" content="美甲工作室預約表單">
+  <title>Iイツコ’s nail｜ご予約フォーム</title>
+  <meta name="description" content="Iイツコ’s nail ご予約フォーム / Nail Booking Form">
   <link rel="stylesheet" href="assets/styles.css">
 </head>
 <body>
   <div class="wrap">
     <header class="site">
-      <h1 id="studioName">美甲工作室</h1>
-      <p id="studioSubtitle">預約表單</p>
+      <h1 id="studioName">Iイツコ’s nail</h1>
+      <p id="studioSubtitle">ご予約フォーム / Booking Form</p>
     </header>
 
     <form id="bookingForm" novalidate>
       <section class="card">
-        <h2>客人資訊</h2>
+        <h2>お客様情報 <span class="en-sub">Guest Information</span></h2>
         <label class="field">
-          名字 *
+          お名前 * <span class="en-inline">Name</span>
           <input type="text" id="name" name="name" autocomplete="name"
-                 placeholder="請填你的名字" required>
+                 placeholder="お名前をご入力ください / Your name" required>
         </label>
         <label class="field" style="margin-bottom:4px">
-          Email *
-          <span class="hint">預約確認信會寄到這個信箱</span>
+          メールアドレス * <span class="en-inline">Email Address</span>
+          <span class="hint">予約確定メールをお送りします / Confirmation will be sent here</span>
           <input type="email" id="customerEmail" name="customer_email" autocomplete="email"
                  placeholder="you@example.com" required>
         </label>
       </section>
 
       <section class="card">
-        <h2>美甲服務 *</h2>
+        <h2>メニュー * <span class="en-sub">Nail Service</span></h2>
         <div class="service-grid" id="serviceGrid"></div>
       </section>
 
       <section class="card">
-        <h2>價格（客人自行決定）*</h2>
+        <h2>料金（お客様ご自身で決定）* <span class="en-sub">Pay What You Choose</span></h2>
         <p class="note" id="priceHint" style="margin-top:0"></p>
         <div class="price-row">
-          <input type="range" id="priceRange" aria-label="自訂金額">
+          <input type="range" id="priceRange" aria-label="料金スライダー / Price">
           <div class="price-value" id="priceValue"></div>
         </div>
         <div class="price-quick" id="priceQuick"></div>
       </section>
 
       <section class="card">
-        <h2>參考圖片（選填）</h2>
-        <p class="note" style="margin-top:0">可以先上傳想要的款式圖片</p>
+        <h2>参考画像（任意） <span class="en-sub">Reference Image (Optional)</span></h2>
+        <p class="note" style="margin-top:0">ご希望デザインの画像をアップロードできます / Upload design inspiration</p>
         <div class="upload-box" id="uploadBox" role="button" tabindex="0">
-          點這裡選擇圖片
+          タップして画像を選択 / Tap to choose an image
         </div>
         <input type="file" id="referenceImage" accept="image/*" hidden>
         <div class="upload-preview" id="uploadPreview" hidden>
-          <img id="previewImg" alt="參考圖片預覽">
+          <img id="previewImg" alt="参考画像プレビュー / Preview">
           <div style="margin-top:10px">
-            <button type="button" class="small" id="removeImage">移除圖片</button>
+            <button type="button" class="small" id="removeImage">画像を削除 / Remove</button>
           </div>
         </div>
       </section>
 
       <section class="card">
-        <h2>希望預約時間（請選 3 個）*</h2>
-        <p class="note" style="margin-top:0">週一至週五 16:00、17:00、20:00，店家會從中確認一個時間回覆你。</p>
+        <h2>ご希望日時（第1〜第3希望）* <span class="en-sub">Preferred Date &amp; Time (Select 3)</span></h2>
+        <p class="note" style="margin-top:0">
+          月〜金 16:00・17:00・20:00 の中から3つお選びください。確定日時を折り返しご連絡いたします。
+          <span class="en-sub">Mon–Fri slots. We will confirm one of your 3 choices.</span>
+        </p>
 
         <div class="choice-tabs" id="choiceTabs">
           <button type="button" class="choice-tab active" data-choice="0">
-            <span class="ct-label">第一希望</span>
-            <span class="ct-val">尚未選擇</span>
+            <span class="ct-label">第1希望 <small class="en-inline">1st</small></span>
+            <span class="ct-val">未選択</span>
           </button>
           <button type="button" class="choice-tab" data-choice="1">
-            <span class="ct-label">第二希望</span>
-            <span class="ct-val">尚未選擇</span>
+            <span class="ct-label">第2希望 <small class="en-inline">2nd</small></span>
+            <span class="ct-val">未選択</span>
           </button>
           <button type="button" class="choice-tab" data-choice="2">
-            <span class="ct-label">第三希望</span>
-            <span class="ct-val">尚未選擇</span>
+            <span class="ct-label">第3希望 <small class="en-inline">3rd</small></span>
+            <span class="ct-val">未選択</span>
           </button>
         </div>
 
@@ -88,13 +91,13 @@
 
         <div class="cal-header" style="margin-top:14px">
           <div class="cal-nav">
-            <button type="button" id="custCalPrev" class="small" aria-label="上個月">‹ 上個月</button>
+            <button type="button" id="custCalPrev" class="small" aria-label="前月 / Prev">‹ 前月</button>
             <strong id="custCalTitle" class="cal-title"></strong>
-            <button type="button" id="custCalNext" class="small" aria-label="下個月">下個月 ›</button>
+            <button type="button" id="custCalNext" class="small" aria-label="翌月 / Next">翌月 ›</button>
           </div>
         </div>
         <div class="cal-weekdays">
-          <span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span>
+          <span>日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span>
         </div>
         <div class="cal-grid" id="custCalGrid"></div>
 
@@ -110,18 +113,18 @@
       </section>
 
       <section class="card">
-        <h2>備註（特殊需求）</h2>
-        <textarea id="note" rows="3" placeholder="有什麼想先告訴店家的嗎？（例如：想做的款式、卸甲需求、過敏等，選填）"></textarea>
+        <h2>備考（ご要望など） <span class="en-sub">Notes / Special Requests (Optional)</span></h2>
+        <textarea id="note" rows="3" placeholder="ご希望のデザイン、オフの有無、アレルギーなどがあればご記入ください / Design notes, allergies, etc."></textarea>
       </section>
 
       <div style="margin-top:18px">
-        <button type="submit" class="primary" id="submitBtn">送出預約</button>
+        <button type="submit" class="primary" id="submitBtn">予約を送信する / Submit Booking</button>
       </div>
       <div class="message" id="formMessage" role="status"></div>
     </form>
 
     <footer class="site">
-      <p>送出後店家會再與你確認預約時間。</p>
+      <p>送信後、店舗より確定日時のご連絡をいたします。<br><span class="en-sub">We will confirm your appointment time via email.</span></p>
     </footer>
   </div>
 

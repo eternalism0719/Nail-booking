@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.7.0 (2026-12-16) 更名為「Iイツコ’s nail」並改為全日文介面＋英文小字註解
+
+### 1. 店名與服務選項 (`assets/config.js`)
+- **改動內容**：`studioName` 改為 `Iイツコ’s nail`，`studioSubtitle` 改為 `ご予約フォーム / Booking Form`；`services` 改為日文選項（`ワンカラー`、`シンプルアート`、`文字アート`、`オフ＋ケア`、`未定`）。
+
+### 2. 雙頁全日文介面與英文小字註解 (`index.html`、`admin.html`、`assets/common.js`、`assets/form.js`、`assets/admin.js`、`assets/styles.css`)
+- **改動內容**：
+  - `index.html` 與 `admin.html` 全面改為日文（`lang="ja"`），並於標題、欄位、按鈕與狀態加上 `.en-sub` / `.en-inline` 英文小字註解。
+  - `common.js` 的 `formatDate()` 改為日本曜日格式 `YYYY/MM/DD（月）`。
+  - `admin.js` 透過 `STATUS_LABEL` 將內部狀態鍵值（`待確認`、`已確認`、`已完成`、`已取消`）顯示為日英對照標籤（`確認待ち`、`確定済み`、`完了`、`キャンセル`），保持與既有的 Google 試算表及 Make 流程完全相容。
+
+---
+
 ## v1.6.1 (2026-12-16) 調整美甲服務選項名稱與新增「尚未決定」
 
 ### `assets/config.js`

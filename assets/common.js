@@ -217,8 +217,8 @@
     var parts = dateStr.split("-");
     if (parts.length !== 3) return dateStr;
     var date = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
-    var weekdays = ["日", "一", "二", "三", "四", "五", "六"];
-    return parts[0] + "/" + parts[1] + "/" + parts[2] + "（週" + weekdays[date.getDay()] + "）";
+    var weekdays = ["日", "月", "火", "水", "木", "金", "土"];
+    return parts[0] + "/" + parts[1] + "/" + parts[2] + "（" + weekdays[date.getDay()] + "）";
   }
 
   function formatPrice(price) {

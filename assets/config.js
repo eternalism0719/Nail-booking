@@ -3,8 +3,8 @@
 // ============================================================
 window.NAIL_BOOKING_CONFIG = {
   // 工作室名稱（顯示在表單頁上方）
-  studioName: "美甲工作室",
-  studioSubtitle: "預約表單",
+  studioName: "Iイツコ’s nail",
+  studioSubtitle: "ご予約フォーム / Booking Form",
 
   // Make 的 Custom webhook 網址。
   // 在 Make 建立情境：Custom webhook → Email，把 webhook 網址貼在這裡。
@@ -23,13 +23,13 @@ window.NAIL_BOOKING_CONFIG = {
   priceDefault: 1500,
   currencyLabel: "¥",
 
-  // 美甲服務選項（不綁價格，價格由客人決定）
+  // メニュー（価格はお客様ご自身でお決めいただけます）
   services: [
-    "純色",
-    "簡易圖形",
-    "文字",
-    "卸甲+保養",
-    "尚未決定"
+    "ワンカラー",
+    "シンプルアート",
+    "文字アート",
+    "オフ＋ケア",
+    "未定"
   ],
 
   // 可預約時段（整點開始）：週一至週五 16:00、17:00、20:00（18:00、21:00 為結束時間）

@@ -1,68 +1,78 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="ja">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>預約紀錄｜美甲工作室</title>
+  <title>予約管理｜Iイツコ’s nail</title>
   <meta name="robots" content="noindex, nofollow">
   <link rel="stylesheet" href="assets/styles.css">
 </head>
 <body>
   <div class="wrap wide">
     <header class="site">
-      <h1 id="studioName">美甲工作室</h1>
-      <p>預約管理（店家用）</p>
+      <h1 id="studioName">Iイツコ’s nail</h1>
+      <p>予約管理（スタッフ専用） <span class="en-inline">Staff Admin</span></p>
       <div style="margin-top:8px">
-        <button type="button" id="logoutBtn" class="small" hidden>登出</button>
+        <button type="button" id="logoutBtn" class="small" hidden>ログアウト / Log out</button>
       </div>
     </header>
 
     <section class="card" id="loginCard" style="max-width:440px;margin:24px auto">
-      <h2>店家登入</h2>
+      <h2>スタッフログイン <span class="en-sub">Staff Login</span></h2>
       <form id="loginForm">
         <label class="field">
-          帳號
-          <input type="text" id="loginUsername" autocomplete="username" placeholder="請輸入帳號" required>
+          アカウント <span class="en-inline">Username</span>
+          <input type="text" id="loginUsername" autocomplete="username" placeholder="ユーザー名 / Username" required>
         </label>
         <label class="field">
-          密碼
-          <input type="password" id="loginPassword" autocomplete="current-password" placeholder="請輸入密碼" required>
+          パスワード <span class="en-inline">Password</span>
+          <input type="password" id="loginPassword" autocomplete="current-password" placeholder="パスワード / Password" required>
         </label>
-        <button type="submit" class="primary" id="loginBtn">登入</button>
+        <button type="submit" class="primary" id="loginBtn">ログイン / Log in</button>
         <div class="message" id="loginMessage" role="status"></div>
       </form>
       <p class="note" style="margin-top:14px;margin-bottom:0">
-        帳號與密碼會送往 Make 端驗證，不會寫入網站原始碼。登入成功後會記住在這台裝置。
+        ID・パスワードは Make 側で認証されます。ログイン状態はこの端末に保存されます。
+        <span class="en-sub">Verified via Make. Session is saved on this device.</span>
       </p>
     </section>
 
     <div id="adminApp" hidden>
       <div class="card">
         <div class="stats">
-          <div class="stat"><div class="num" id="statTotal">0</div><div class="label">全部紀錄</div></div>
-          <div class="stat"><div class="num" id="statUpcoming">0</div><div class="label">未來已確認</div></div>
-          <div class="stat"><div class="num" id="statPending">0</div><div class="label">待確認</div></div>
+          <div class="stat">
+            <div class="num" id="statTotal">0</div>
+            <div class="label">全予約数 <span class="en-sub">Total</span></div>
+          </div>
+          <div class="stat">
+            <div class="num" id="statUpcoming">0</div>
+            <div class="label">今後の確定 <span class="en-sub">Upcoming</span></div>
+          </div>
+          <div class="stat">
+            <div class="num" id="statPending">0</div>
+            <div class="label">確認待ち <span class="en-sub">Pending</span></div>
+          </div>
         </div>
       </div>
 
       <section class="card">
-        <h2>店家行事曆</h2>
+        <h2>予約カレンダー <span class="en-sub">Schedule Calendar</span></h2>
         <div class="cal-header">
           <div class="cal-nav">
-            <button type="button" id="calPrev" class="small" aria-label="上個月">‹ 上個月</button>
+            <button type="button" id="calPrev" class="small" aria-label="前月 / Prev">‹ 前月</button>
             <strong id="calTitle" class="cal-title"></strong>
-            <button type="button" id="calNext" class="small" aria-label="下個月">下個月 ›</button>
+            <button type="button" id="calNext" class="small" aria-label="翌月 / Next">翌月 ›</button>
           </div>
-          <button type="button" id="calToday" class="small">今天</button>
+          <button type="button" id="calToday" class="small">今日 / Today</button>
         </div>
         <div class="cal-weekdays">
-          <span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span>
+          <span>日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span>
         </div>
         <div class="cal-grid" id="calGrid"></div>
         <div class="cal-legend">
-          <span><i class="dot dot-confirmed"></i>已確認預約</span>
-          <span><i class="dot dot-pending"></i>待確認</span>
-          <span><i class="dot dot-closed"></i>已關閉／公休</span>
+          <span><i class="dot dot-confirmed"></i>確定済み <small class="en-inline">Confirmed</small></span>
+          <span><i class="dot dot-pending"></i>確認待ち <small class="en-inline">Pending</small></span>
+          <span><i class="dot dot-closed"></i>休業・受付停止 <small class="en-inline">Closed</small></span>
         </div>
 
         <div class="day-panel" id="dayPanel" hidden>
@@ -79,96 +89,91 @@
       </section>
 
       <section class="card">
-        <h2>預約紀錄</h2>
+        <h2>予約一覧 <span class="en-sub">Active Bookings</span></h2>
         <div class="toolbar">
-          <input type="search" id="searchInput" placeholder="搜尋名字或服務">
+          <input type="search" id="searchInput" placeholder="お名前・メニューで検索 / Search">
           <select id="statusFilter">
-            <option value="">全部狀態（不含已完成）</option>
-            <option>待確認</option>
-            <option>已確認</option>
-            <option>已取消</option>
+            <option value="">すべて（完了以外） / All Active</option>
+            <option value="待確認">確認待ち / Pending</option>
+            <option value="已確認">確定済み / Confirmed</option>
+            <option value="已取消">キャンセル / Cancelled</option>
           </select>
-          <button type="button" id="pullCloudTop" class="small">重新整理</button>
-          <button type="button" id="exportCsv" class="small">匯出 CSV</button>
+          <button type="button" id="pullCloudTop" class="small">更新 / Refresh</button>
+          <button type="button" id="exportCsv" class="small">CSV出力 / Export</button>
         </div>
         <div id="recordList"></div>
-        <p class="note" id="emptyNote" hidden>目前沒有進行中的預約紀錄。</p>
+        <p class="note" id="emptyNote" hidden>進行中の予約はありません。 / No active bookings.</p>
         <div class="message" id="adminMessage" role="status"></div>
       </section>
 
       <section class="card">
         <div class="past-head">
-          <h2>過去訂單與收入統計（已完成）</h2>
+          <h2>過去の予約・売上統計（完了） <span class="en-sub">Completed Orders &amp; Revenue</span></h2>
           <span class="note" id="jstClockNote" style="margin:0"></span>
         </div>
         <div class="stats revenue-stats">
           <div class="stat">
             <div class="num" id="revTotal">¥0</div>
-            <div class="label">累計已完成總收入</div>
+            <div class="label">累計売上 <span class="en-sub">Total Revenue</span></div>
           </div>
           <div class="stat">
             <div class="num" id="revMonth">¥0</div>
-            <div class="label" id="revMonthLabel">本月已完成收入</div>
+            <div class="label" id="revMonthLabel">今月の売上 <span class="en-sub">This Month</span></div>
           </div>
           <div class="stat">
-            <div class="num" id="revCount">0 筆</div>
-            <div class="label" id="revAvgLabel">平均客單價 ¥0</div>
+            <div class="num" id="revCount">0 件</div>
+            <div class="label" id="revAvgLabel">平均単価 ¥0</div>
           </div>
         </div>
         <div class="rev-breakdown" id="revBreakdown"></div>
         <div id="pastRecordList" style="margin-top:14px"></div>
-        <p class="note" id="pastEmptyNote" hidden>尚無已完成的過去訂單。</p>
+        <p class="note" id="pastEmptyNote" hidden>完了済みの予約はまだありません。 / No completed orders yet.</p>
       </section>
 
       <section class="card">
         <details class="manual">
-          <summary>手動新增一筆紀錄</summary>
+          <summary>予約を手動追加 <span class="en-inline">Add Manual Booking</span></summary>
           <form id="manualForm" style="margin-top:14px">
             <div class="inline-form">
-              <label>名字 *<input type="text" id="mName" required></label>
-              <label>Email<input type="email" id="mEmail" placeholder="客人 Email"></label>
-              <label>備註<input type="text" id="mNote" placeholder="特殊需求（選填）"></label>
-              <label>服務<select id="mService"></select></label>
-              <label>金額（¥）<input type="number" id="mPrice" step="100"></label>
+              <label>お名前 * <span class="en-inline">Name</span><input type="text" id="mName" required></label>
+              <label>Email<input type="email" id="mEmail" placeholder="guest@example.com"></label>
+              <label>備考 <span class="en-inline">Note</span><input type="text" id="mNote" placeholder="任意 / Optional"></label>
+              <label>メニュー <span class="en-inline">Service</span><select id="mService"></select></label>
+              <label>金額（¥） <span class="en-inline">Price</span><input type="number" id="mPrice" step="100"></label>
             </div>
             <div class="inline-form" style="margin-top:10px">
-              <label>日期<input type="date" id="mDate"></label>
-              <label>時間<select id="mTime"></select></label>
-              <label>參考圖片<input type="file" id="mImage" accept="image/*"></label>
+              <label>日付 <span class="en-inline">Date</span><input type="date" id="mDate"></label>
+              <label>時間 <span class="en-inline">Time</span><select id="mTime"></select></label>
+              <label>参考画像 <span class="en-inline">Image</span><input type="file" id="mImage" accept="image/*"></label>
             </div>
-            <button type="submit" class="primary" style="margin-top:14px">新增紀錄</button>
+            <button type="submit" class="primary" style="margin-top:14px">予約を追加 / Add</button>
           </form>
         </details>
       </section>
 
-      <!-- 可預約日期範圍先隱藏保留 -->
       <section class="card" hidden>
-        <h2>可預約日期範圍</h2>
+        <h2>予約受付期間</h2>
         <div class="inline-form">
-          <label>從今天起第幾天開始開放
-            <input type="number" id="bookingStartOffset" min="0" max="365" step="1">
-          </label>
-          <label>開放幾天內的日期
-            <input type="number" id="bookingWindow" min="1" max="365" step="1">
-          </label>
-          <button type="button" id="saveBookingSettings">儲存設定</button>
+          <label>開始オフセット<input type="number" id="bookingStartOffset" min="0" max="365" step="1"></label>
+          <label>受付日数<input type="number" id="bookingWindow" min="1" max="365" step="1"></label>
+          <button type="button" id="saveBookingSettings">保存</button>
         </div>
         <p class="note" id="bookingSettingsNote"></p>
       </section>
     </div>
 
     <footer class="site">
-      <p><a href="index.html">回到預約表單</a></p>
+      <p><a href="index.html">ご予約フォームへ戻る / Back to Booking Form</a></p>
     </footer>
   </div>
 
-  <!-- 錯誤／提醒彈窗 -->
+  <!-- エラー・お知らせモーダル -->
   <div class="modal-backdrop" id="alertBackdrop" hidden></div>
   <div class="modal-box" id="alertModal" hidden role="alertdialog" aria-modal="true" aria-labelledby="alertTitle" aria-describedby="alertBody">
-    <h3 id="alertTitle">無法關閉</h3>
+    <h3 id="alertTitle">受付停止できません</h3>
     <p id="alertBody"></p>
     <div class="modal-actions">
-      <button type="button" class="primary" id="alertCloseBtn">我知道了</button>
+      <button type="button" class="primary" id="alertCloseBtn">閉じる / OK</button>
     </div>
   </div>
 

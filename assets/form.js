@@ -58,10 +58,18 @@
     els.message.textContent = "";
   }
 
-  // ---------- 初始化畫面 ----------
-  document.getElementById("studioName").textContent = config.studioName || "美甲工作室";
-  document.getElementById("studioSubtitle").textContent = config.studioSubtitle || "預約表單";
-  document.title = (config.studioName || "美甲工作室") + "｜預約表單";
+  // ---------- 初期表示 ----------
+  var SERVICE_EN = {
+    "ワンカラー": "One Color",
+    "シンプルアート": "Simple Art",
+    "文字アート": "Lettering",
+    "オフ＋ケア": "Off & Care",
+    "未定": "Undecided"
+  };
+
+  document.getElementById("studioName").textContent = config.studioName || "Iイツコ’s nail";
+  document.getElementById("studioSubtitle").textContent = config.studioSubtitle || "ご予約フォーム / Booking Form";
+  document.title = (config.studioName || "Iイツコ’s nail") + "｜ご予約フォーム";
 
   (config.services || []).forEach(function (service, i) {
     var label = document.createElement("label");
@@ -71,18 +79,26 @@
     radio.value = service;
     if (i === 0) radio.checked = true;
     label.appendChild(radio);
-    label.appendChild(document.createTextNode(service));
+    var span = document.createElement("span");
+    span.textContent = service;
+    if (SERVICE_EN[service]) {
+      var en = document.createElement("small");
+      en.className = "en-sub";
+      en.textContent = SERVICE_EN[service];
+      span.appendChild(en);
+    }
+    label.appendChild(span);
     els.serviceGrid.appendChild(label);
   });
 
-  // 價格：固定範圍內由客人自行決定
+  // 料金：固定範囲内で自由に選択
   els.priceRange.min = config.priceMin;
   els.priceRange.max = config.priceMax;
   els.priceRange.step = config.priceStep || 100;
   els.priceRange.value = config.priceDefault || config.priceMin;
   els.priceHint.textContent =
-    "價格固定在 " + NB.formatPrice(config.priceMin) + "–" +
-    NB.formatPrice(config.priceMax) + " 之間，請自行決定金額。";
+    NB.formatPrice(config.priceMin) + "〜" + NB.formatPrice(config.priceMax) +
+    " の範囲でお好きな金額をお選びください。 / Choose your price.";
 
   var quickButtons = [];
   function renderPrice() {
@@ -110,8 +126,8 @@
     });
   renderPrice();
 
-  // ---------- 預約日期與時段行事曆 ----------
-  var CHOICE_LABELS = ["第一希望", "第二希望", "第三希望"];
+  // ---------- 予約日時カレンダー ----------
+  var CHOICE_LABELS = ["第1希望", "第2希望", "第3希望"];
   var openWeekdays = config.openWeekdays || [1, 2, 3, 4, 5];
 
   var bookingSettings = {
@@ -155,16 +171,16 @@
   function dateProblem(value, timeValue) {
     if (!value) return "";
     if (openWeekdays.indexOf(weekdayOf(value)) === -1) {
-      return NB.formatDate(value) + " 是週末，店家只接受週一至週五的預約，請改選平日。";
+      return NB.formatDate(value) + " は週末のため休業日です。平日をお選びください。 / Weekends are closed.";
     }
     if (closedDates.indexOf(value) !== -1) {
-      return NB.formatDate(value) + " 店家休息，請改選其他日期。";
+      return NB.formatDate(value) + " は休業日です。別の日付をお選びください。 / Closed date.";
     }
     if (availableTimesFor(value).length === 0) {
-      return NB.formatDate(value) + " 所有時段皆已額滿或關閉，請改選其他日期。";
+      return NB.formatDate(value) + " は満席または休業です。別の日付をお選びください。 / Fully booked.";
     }
     if (timeValue && isSlotLocked(value, timeValue)) {
-      return NB.formatDate(value) + " " + timeValue + " 已被預約或關閉，請改選其他時段。";
+      return NB.formatDate(value) + " " + timeValue + " はすでに予約済みまたは受付停止中です。 / Slot unavailable.";
     }
     return "";
   }
@@ -195,11 +211,11 @@
       var valSpan = tab.querySelector(".ct-val");
       tab.classList.toggle("active", i === activeChoice);
       tab.classList.toggle("filled", Boolean(d && t));
-      if (d && t) {
+      if (d && d.valueOf && t) {
         var p = d.split("-");
         valSpan.textContent = Number(p[1]) + "/" + Number(p[2]) + " " + t;
       } else {
-        valSpan.textContent = "尚未選擇";
+        valSpan.textContent = "未選択";
       }
     });
   }
@@ -269,7 +285,6 @@
       var badges = document.createElement("div");
       badges.className = "cal-dots";
 
-      // 標示客人已選中的希望順序
       var pickedLabels = [];
       for (var c = 0; c < els.dates.length; c++) {
         if (els.dates[c].value === dateStr && els.times[c].value) {
@@ -292,12 +307,12 @@
       } else if (inRange && isOpenWeekday && availCount === 0) {
         var fTag = document.createElement("span");
         fTag.className = "cal-tag closed";
-        fTag.textContent = "滿";
+        fTag.textContent = "満";
         badges.appendChild(fTag);
       } else if (selectable) {
         var dot = document.createElement("span");
         dot.className = "dot dot-open";
-        dot.title = "有 " + availCount + " 個可預約時段";
+        dot.title = availCount + "枠空き / Available";
         badges.appendChild(dot);
       }
       cell.appendChild(badges);
@@ -323,7 +338,7 @@
     }
     els.slotPanel.hidden = false;
     els.slotTitle.textContent = NB.formatDate(selectedDate);
-    els.slotHint.textContent = "正在選擇「" + CHOICE_LABELS[activeChoice] + "」";
+    els.slotHint.textContent = "「" + CHOICE_LABELS[activeChoice] + "」の時間を選択 / Select slot";
     els.slotGrid.innerHTML = "";
 
     var allSlots = config.timeSlots || [];
@@ -350,16 +365,16 @@
       if (locked) {
         btn.disabled = true;
         btn.classList.add("is-locked");
-        sub.textContent = "已滿／休";
+        sub.textContent = "満席・休";
       } else if (takenByOther !== -1) {
         btn.disabled = true;
         btn.classList.add("is-taken");
-        sub.textContent = "已選為希望" + (takenByOther + 1);
+        sub.textContent = "第" + (takenByOther + 1) + "希望で選択済";
       } else if (isCurrent) {
         btn.classList.add("is-selected");
-        sub.textContent = "目前選擇";
+        sub.textContent = "選択中 / Selected";
       } else {
-        sub.textContent = "可預約";
+        sub.textContent = "予約可 / Open";
       }
       btn.appendChild(sub);
 
@@ -417,9 +432,9 @@
     renderCustomerSlots();
   });
 
-  // ---------- 參考圖片 ----------
+  // ---------- 参考画像 ----------
   var previewUrl = "";
-  var defaultUploadText = "點這裡選擇圖片";
+  var defaultUploadText = "タップして画像を選択 / Tap to choose an image";
 
   function resetImageUpload() {
     els.fileInput.value = "";
@@ -437,13 +452,13 @@
     var file = els.fileInput.files[0];
     if (!file) return;
     if (!file.type || !file.type.startsWith("image/")) {
-      showMessage("請選擇圖片檔案（JPG、PNG、WEBP 等）。", "error");
+      showMessage("画像ファイル（JPG・PNG・WEBPなど）をお選びください。 / Please select an image file.", "error");
       els.fileInput.value = "";
       return;
     }
     var maxMb = config.maxImageMb || 8;
     if (file.size > maxMb * 1024 * 1024) {
-      showMessage("圖片太大了，請選 " + maxMb + "MB 以內的圖片。", "error");
+      showMessage("画像サイズが大きすぎます（" + maxMb + "MB以内）。 / Image too large.", "error");
       els.fileInput.value = "";
       return;
     }
@@ -452,12 +467,12 @@
     previewUrl = URL.createObjectURL(file);
     els.previewImg.src = previewUrl;
     els.preview.hidden = false;
-    els.uploadBox.textContent = "已選擇：" + file.name + "（點這裡可更換）";
+    els.uploadBox.textContent = "選択済み：" + file.name + "（タップして変更）";
   });
 
   els.removeImage.addEventListener("click", resetImageUpload);
 
-  // ---------- 送出 ----------
+  // ---------- 送信 ----------
   els.form.addEventListener("submit", async function (e) {
     e.preventDefault();
     clearMessage();
@@ -473,27 +488,27 @@
     var note = els.note.value.trim();
     var file = els.fileInput.files[0] || null;
 
-    if (!name) { showMessage("請填名字。", "error"); els.name.focus(); return; }
+    if (!name) { showMessage("お名前をご入力ください。 / Please enter your name.", "error"); els.name.focus(); return; }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail)) {
-      showMessage("請填正確的 Email，預約確認信會寄到這個信箱。", "error");
+      showMessage("正しいメールアドレスをご入力ください。 / Please enter a valid email.", "error");
       els.customerEmail.focus();
       return;
     }
-    if (!service) { showMessage("請選擇美甲服務。", "error"); return; }
+    if (!service) { showMessage("メニューをお選びください。 / Please select a service.", "error"); return; }
     if (!(price >= config.priceMin && price <= config.priceMax)) {
-      showMessage("金額需要在 " + NB.formatPrice(config.priceMin) + "–" +
-        NB.formatPrice(config.priceMax) + " 之間。", "error");
+      showMessage("料金は " + NB.formatPrice(config.priceMin) + "〜" +
+        NB.formatPrice(config.priceMax) + " の範囲でお選びください。", "error");
       return;
     }
     for (var i = 0; i < choices.length; i++) {
       if (!choices[i].date || !choices[i].time) {
-        showMessage("請在行事曆選擇" + CHOICE_LABELS[i] + "的日期與時間。", "error");
+        showMessage("カレンダーから" + CHOICE_LABELS[i] + "の日時をお選びください。 / Please select " + CHOICE_LABELS[i] + ".", "error");
         setActiveChoice(i);
         els.calGrid.scrollIntoView({ behavior: "smooth", block: "center" });
         return;
       }
       if (choices[i].date < NB.todayString()) {
-        showMessage(CHOICE_LABELS[i] + "不能選過去的日期。", "error");
+        showMessage(CHOICE_LABELS[i] + "に過去の日付は選べません。 / Cannot select a past date.", "error");
         return;
       }
       var problem = dateProblem(choices[i].date, choices[i].time);
@@ -503,14 +518,14 @@
     for (var j = 0; j < choices.length; j++) {
       var key = choices[j].date + " " + choices[j].time;
       if (seen[key]) {
-        showMessage("三個希望時間有重複，請改選不同的日期或時間。", "error");
+        showMessage("3つの希望日時が重複しています。別の日時をお選びください。 / Duplicate time choices.", "error");
         return;
       }
       seen[key] = true;
     }
 
     els.submitBtn.disabled = true;
-    els.submitBtn.textContent = "送出中…";
+    els.submitBtn.textContent = "送信中… / Submitting…";
 
     var submittedAt = new Date().toISOString();
     var record = {
@@ -553,11 +568,11 @@
         if (!res.ok) throw new Error("webhook responded " + res.status);
 
         try { NB.addRecord(record); } catch (err) { /* 本機存不下就算了 */ }
-        showMessage("預約已送出，謝謝你！店家會再與你確認時間。", "ok");
+        showMessage("ご予約を送信しました！確定日時をメールでお知らせいたします。 / Booking submitted!", "ok");
       } else {
         NB.addRecord(record);
         showMessage(
-          "已送出（測試模式：尚未設定 Make webhook，這筆先存在這台裝置的紀錄頁 admin.html）。",
+          "送信完了（テストモード：Make Webhook 未設定）。 / Submitted (Test mode).",
           "info"
         );
       }
@@ -575,10 +590,10 @@
       var firstService = els.form.querySelector('input[name="service"]');
       if (firstService) firstService.checked = true;
     } catch (err) {
-      showMessage("送出失敗，請檢查網路後再試一次，或直接聯絡店家。", "error");
+      showMessage("送信に失敗しました。通信環境をご確認のうえ再度お試しください。 / Submission failed.", "error");
     } finally {
       els.submitBtn.disabled = false;
-      els.submitBtn.textContent = "送出預約";
+      els.submitBtn.textContent = "予約を送信する / Submit Booking";
     }
   });
 })();

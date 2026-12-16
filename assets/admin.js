@@ -5,6 +5,12 @@
   var config = window.NAIL_BOOKING_CONFIG || {};
   var NB = window.NailBooking;
   var STATUSES = ["待確認", "已確認", "已完成", "已取消"];
+  var STATUS_LABEL = {
+    "待確認": "確認待ち / Pending",
+    "已確認": "確定済み / Confirmed",
+    "已完成": "完了 / Completed",
+    "已取消": "キャンセル / Cancelled"
+  };
   var STATUS_CLASS = {
     "待確認": "badge-pending",
     "已確認": "badge-confirmed",
@@ -50,7 +56,7 @@
     revBreakdown: document.getElementById("revBreakdown")
   };
 
-  document.getElementById("studioName").textContent = config.studioName || "美甲工作室";
+  document.getElementById("studioName").textContent = config.studioName || "Iイツコ’s nail";
 
   function showMessage(text, kind) {
     els.message.textContent = text;
@@ -237,19 +243,19 @@
         if (confirmedList.length) {
           var cTag = document.createElement("span");
           cTag.className = "cal-tag confirmed";
-          cTag.textContent = confirmedList.length + " 預約";
+          cTag.textContent = confirmedList.length + "件";
           badges.appendChild(cTag);
         }
         if (pendingList.length) {
           var pDot = document.createElement("span");
           pDot.className = "dot dot-pending";
-          pDot.title = pendingList.length + " 筆待確認";
+          pDot.title = "確認待ち " + pendingList.length + "件 / Pending";
           badges.appendChild(pDot);
         }
         if (closedSlotCount > 0) {
           var sDot = document.createElement("span");
           sDot.className = "dot dot-closed";
-          sDot.title = "已關閉 " + closedSlotCount + " 個時段";
+          sDot.title = "受付停止 " + closedSlotCount + "枠 / Closed slots";
           badges.appendChild(sDot);
         }
       }
@@ -284,18 +290,18 @@
     var confirmedAll = findConfirmedBookingsOn(selectedCalDate);
 
     if (isDayClosed) {
-      els.dayPanelSub.textContent = "目前狀態：整天已關閉（不接受預約）";
-      els.toggleDayCloseBtn.textContent = "開放這一天";
+      els.dayPanelSub.textContent = "現在の状態：終日休業（受付停止中） / Closed all day";
+      els.toggleDayCloseBtn.textContent = "終日受付を再開 / Reopen";
       els.toggleDayCloseBtn.className = "small";
     } else if (isWeekend) {
-      els.dayPanelSub.textContent = "週末（預設非營業日，仍可查看或關閉）";
-      els.toggleDayCloseBtn.textContent = "關閉整天";
+      els.dayPanelSub.textContent = "週末（通常休業日） / Weekend";
+      els.toggleDayCloseBtn.textContent = "終日休業にする / Close Day";
       els.toggleDayCloseBtn.className = "small danger";
     } else {
       els.dayPanelSub.textContent = confirmedAll.length
-        ? "當日共有 " + confirmedAll.length + " 筆已確認預約"
-        : "當日目前無已確認預約";
-      els.toggleDayCloseBtn.textContent = "關閉整天";
+        ? "確定済みの予約：" + confirmedAll.length + "件 / Confirmed"
+        : "この日の確定済み予約はありません / No confirmed bookings";
+      els.toggleDayCloseBtn.textContent = "終日休業にする / Close Day";
       els.toggleDayCloseBtn.className = "small danger";
     }
 
@@ -322,27 +328,27 @@
         var b = confirmedHere[0];
         var pill = document.createElement("span");
         pill.className = "badge badge-confirmed";
-        pill.textContent = "已確認（已鎖定）";
+        pill.textContent = "確定済み（ロック中） / Booked";
         info.appendChild(pill);
         var txt = document.createElement("span");
         txt.className = "slot-detail";
-        txt.textContent = (b.name || "客人") + "・" + (b.service || "") + "・" + NB.formatPrice(b.price_jpy);
+        txt.textContent = (b.name || "お客様") + "・" + (b.service || "") + "・" + NB.formatPrice(b.price_jpy);
         info.appendChild(txt);
       } else if (isDayClosed || slotClosed) {
         row.classList.add("is-closed");
         var cPill = document.createElement("span");
         cPill.className = "badge badge-cancelled";
-        cPill.textContent = isDayClosed ? "整天已關閉" : "此時段已關閉";
+        cPill.textContent = isDayClosed ? "終日休業 / Closed" : "受付停止 / Closed";
         info.appendChild(cPill);
       } else {
         var oPill = document.createElement("span");
         oPill.className = "badge badge-open";
-        oPill.textContent = "可預約";
+        oPill.textContent = "予約可 / Open";
         info.appendChild(oPill);
         if (pendingHere.length) {
           var pNote = document.createElement("span");
           pNote.className = "slot-detail";
-          pNote.textContent = "待確認希望：" + pendingHere.map(function (p) { return p.name; }).join("、");
+          pNote.textContent = "確認待ち希望：" + pendingHere.map(function (p) { return p.name; }).join("、");
           info.appendChild(pNote);
         }
       }
@@ -352,29 +358,29 @@
       actionBtn.type = "button";
       actionBtn.className = "small";
       if (isDayClosed) {
-        actionBtn.textContent = "整天已關閉";
+        actionBtn.textContent = "終日休業中";
         actionBtn.disabled = true;
       } else if (slotClosed) {
-        actionBtn.textContent = "重新開放";
+        actionBtn.textContent = "受付を再開 / Reopen";
         actionBtn.addEventListener("click", function () {
           var next = Object.assign({}, closedSlotsCopy);
           next[selectedCalDate] = (next[selectedCalDate] || []).filter(function (s) { return s !== slot; });
           closedSlotsCopy = NB.saveLocalClosedSlots(next);
           renderCalendar();
           renderDayPanel();
-          showCalMessage("已重新開放 " + NB.formatDate(selectedCalDate) + " " + slot + "。", "ok");
+          showCalMessage(NB.formatDate(selectedCalDate) + " " + slot + " の受付を再開しました。 / Reopened.", "ok");
           autoSyncLocksToGithub();
         });
       } else {
-        actionBtn.textContent = "關閉此時段";
+        actionBtn.textContent = "この枠を停止 / Close";
         actionBtn.classList.add("danger");
         actionBtn.addEventListener("click", function () {
           var booked = findConfirmedBookingsOn(selectedCalDate, slot);
           if (booked.length) {
             showAlertModal(
-              "此時段已有預約",
-              NB.formatDate(selectedCalDate) + " " + slot + " 已有「" +
-              (booked[0].name || "客人") + "」的已確認預約，無法關閉！"
+              "この時間帯はすでに予約が入っています / Slot Already Booked",
+              NB.formatDate(selectedCalDate) + " " + slot + " には「" +
+              (booked[0].name || "お客様") + "」様の確定済み予約があるため、受付停止できません。"
             );
             return;
           }
@@ -385,7 +391,7 @@
           closedSlotsCopy = NB.saveLocalClosedSlots(next);
           renderCalendar();
           renderDayPanel();
-          showCalMessage("已關閉 " + NB.formatDate(selectedCalDate) + " " + slot + "。", "info");
+          showCalMessage(NB.formatDate(selectedCalDate) + " " + slot + " を受付停止にしました。 / Closed.", "info");
           autoSyncLocksToGithub();
         });
       }
@@ -402,7 +408,7 @@
       );
       renderCalendar();
       renderDayPanel();
-      showCalMessage("已重新開放 " + NB.formatDate(selectedCalDate) + "。", "ok");
+      showCalMessage(NB.formatDate(selectedCalDate) + " の受付を再開しました。 / Reopened.", "ok");
       autoSyncLocksToGithub();
       return;
     }
@@ -411,11 +417,11 @@
     if (bookedOnDay.length) {
       var detail = bookedOnDay.map(function (b) {
         var s = getActiveSlot(b);
-        return s.time + " " + (b.name || "客人");
+        return s.time + " " + (b.name || "お客様");
       }).join("、");
       showAlertModal(
-        "此時段已有預約",
-        NB.formatDate(selectedCalDate) + " 已有已確認的預約（" + detail + "），無法關閉這一天！"
+        "この時間帯はすでに予約が入っています / Slot Already Booked",
+        NB.formatDate(selectedCalDate) + " には確定済みの予約（" + detail + "）があるため、終日休業にできません。"
       );
       return;
     }
@@ -423,7 +429,7 @@
     closedWorkingCopy = NB.saveLocalClosedDates(closedWorkingCopy.concat(selectedCalDate));
     renderCalendar();
     renderDayPanel();
-    showCalMessage("已關閉整天：" + NB.formatDate(selectedCalDate) + "。", "info");
+    showCalMessage("終日休業に設定しました：" + NB.formatDate(selectedCalDate) + " / Closed.", "info");
     autoSyncLocksToGithub();
   });
 
@@ -503,17 +509,17 @@
       });
       if (conflict.length) {
         showAlertModal(
-          "此時段已有預約",
-          NB.formatDate(active.date) + " " + active.time + " 已有「" +
-          (conflict[0].name || "其他客人") + "」的已確認預約，請改選其他希望時間！"
+          "この時間帯はすでに予約が入っています / Slot Already Booked",
+          NB.formatDate(active.date) + " " + active.time + " には「" +
+          (conflict[0].name || "他のお客様") + "」様の確定済み予約があります。別の希望日時をお選びください。"
         );
         renderRecords();
         return;
       }
       if (closedDatesCopyHas(active.date) || isSlotClosed(active.date, active.time)) {
         showAlertModal(
-          "此時段已關閉",
-          NB.formatDate(active.date) + " " + active.time + " 目前為關閉狀態，請先在行事曆重新開放或改選其他希望時間！"
+          "この時間帯は受付停止中です / Slot Closed",
+          NB.formatDate(active.date) + " " + active.time + " は現在受付停止中です。カレンダーで再開するか別の日時をお選びください。"
         );
         renderRecords();
         return;
@@ -532,7 +538,7 @@
       status: newStatus,
       confirmed_date: active.date,
       confirmed_time: active.time
-    }, "已更新狀態並同步至雲端。");
+    }, "ステータスを更新してクラウドに同期しました。 / Synced.");
     autoSyncLocksToGithub();
   }
 
@@ -549,7 +555,7 @@
     if (!els.pastList) return;
     var jst = NB.nowJst();
     if (els.jstClockNote) {
-      els.jstClockNote.textContent = "目前日本時間：" + jst.date.replace(/-/g, "/") + " " + jst.time;
+      els.jstClockNote.textContent = "日本時間 (JST)：" + jst.date.replace(/-/g, "/") + " " + jst.time;
     }
 
     var completed = NB.getRecords().filter(function (r) {
@@ -584,9 +590,9 @@
     var avg = completed.length ? Math.round(totalRev / completed.length) : 0;
     els.revTotal.textContent = NB.formatPrice(totalRev);
     els.revMonth.textContent = NB.formatPrice(monthRev);
-    els.revMonthLabel.textContent = jst.month.replace("-", " 年 ") + " 月收入（" + monthCount + " 筆）";
-    els.revCount.textContent = completed.length + " 筆";
-    els.revAvgLabel.textContent = "平均客單價 " + NB.formatPrice(avg);
+    els.revMonthLabel.textContent = jst.month.replace("-", "年") + "月（" + monthCount + "件） / This Month";
+    els.revCount.textContent = completed.length + " 件";
+    els.revAvgLabel.textContent = "平均単価 / Avg " + NB.formatPrice(avg);
 
     if (els.revBreakdown) {
       els.revBreakdown.innerHTML = "";
@@ -596,7 +602,7 @@
       if (svcNames.length) {
         var heading = document.createElement("div");
         heading.className = "rev-subhead";
-        heading.textContent = "各服務收入統計";
+        heading.textContent = "メニュー別売上 / Revenue by Service";
         els.revBreakdown.appendChild(heading);
 
         svcNames.forEach(function (svc) {
@@ -608,7 +614,7 @@
           var metaRow = document.createElement("div");
           metaRow.className = "rev-bar-meta";
           var left = document.createElement("span");
-          left.textContent = svc + "（" + item.count + " 筆）";
+          left.textContent = svc + "（" + item.count + "件）";
           var right = document.createElement("strong");
           right.textContent = NB.formatPrice(item.revenue) + "（" + pct + "%）";
           metaRow.appendChild(left);
@@ -650,10 +656,10 @@
 
       var title = document.createElement("div");
       title.className = "title";
-      title.textContent = record.name || "（未填名字）";
+      title.textContent = record.name || "（お名前未入力）";
       var badge = document.createElement("span");
       badge.className = "badge badge-done";
-      badge.textContent = "已完成";
+      badge.textContent = STATUS_LABEL["已完成"];
       title.appendChild(badge);
       main.appendChild(title);
 
@@ -668,7 +674,7 @@
       if (record.note) {
         var noteMeta = document.createElement("div");
         noteMeta.className = "meta";
-        noteMeta.textContent = "備註：" + record.note;
+        noteMeta.textContent = "備考：" + record.note;
         main.appendChild(noteMeta);
       }
 
@@ -679,7 +685,7 @@
       STATUSES.forEach(function (s) {
         var opt = document.createElement("option");
         opt.value = s;
-        opt.textContent = s;
+        opt.textContent = STATUS_LABEL[s] || s;
         if (s === record.status) opt.selected = true;
         select.appendChild(opt);
       });
@@ -691,15 +697,15 @@
       var del = document.createElement("button");
       del.type = "button";
       del.className = "small danger";
-      del.textContent = "刪除";
+      del.textContent = "削除 / Delete";
       del.addEventListener("click", function () {
-        if (!confirm("確定刪除 " + (record.name || "") + " 這筆紀錄？")) return;
+        if (!confirm((record.name || "") + " 様の予約データを削除しますか？ / Delete this booking?")) return;
         NB.saveRecords(NB.getRecords().filter(function (r) { return r.id !== record.id; }));
         recomputeBookedSlots();
         renderRecords();
         renderCalendar();
         renderDayPanel();
-        syncActionToCloud("delete", { id: record.id }, "已從雲端刪除該筆紀錄。");
+        syncActionToCloud("delete", { id: record.id }, "クラウドから削除しました。 / Deleted.");
         autoSyncLocksToGithub();
       });
       actions.appendChild(del);
@@ -745,16 +751,16 @@
 
       var title = document.createElement("div");
       title.className = "title";
-      title.textContent = record.name || "（未填名字）";
+      title.textContent = record.name || "（お名前未入力）";
       var badge = document.createElement("span");
       var statusText = record.status || "待確認";
       badge.className = "badge " + (STATUS_CLASS[statusText] || "badge-pending");
-      badge.textContent = statusText;
+      badge.textContent = STATUS_LABEL[statusText] || statusText;
       title.appendChild(badge);
       if (record.status === "已確認" && isPastInJst(record)) {
         var overdueBadge = document.createElement("span");
         overdueBadge.className = "badge badge-overdue";
-        overdueBadge.textContent = "已過預約時間（JST）";
+        overdueBadge.textContent = "予約時間経過 (JST) / Past due";
         title.appendChild(overdueBadge);
       }
       main.appendChild(title);
@@ -797,7 +803,7 @@
 
           label.appendChild(radio);
           var textSpan = document.createElement("span");
-          textSpan.textContent = "希望" + (idx + 1) + "：" + NB.formatDate(c.date) + " " + (c.time || "");
+          textSpan.textContent = "第" + (idx + 1) + "希望：" + NB.formatDate(c.date) + " " + (c.time || "");
           label.appendChild(textSpan);
 
           if (c.date && c.time) {
@@ -807,7 +813,7 @@
             if (otherBooked) {
               var warn = document.createElement("em");
               warn.className = "pill-warn";
-              warn.textContent = "已滿";
+              warn.textContent = "満席";
               label.appendChild(warn);
             } else if (closedDatesCopyHas(c.date) || isSlotClosed(c.date, c.time)) {
               var closedEm = document.createElement("em");
@@ -824,14 +830,14 @@
       if (record.note) {
         var noteMeta = document.createElement("div");
         noteMeta.className = "meta";
-        noteMeta.textContent = "備註：" + record.note;
+        noteMeta.textContent = "備考：" + record.note;
         main.appendChild(noteMeta);
       }
 
       if (record.submitted_at) {
         var sub = document.createElement("div");
         sub.className = "meta";
-        sub.textContent = "送出時間：" + new Date(record.submitted_at).toLocaleString("zh-TW");
+        sub.textContent = "送信日時：" + new Date(record.submitted_at).toLocaleString("ja-JP");
         main.appendChild(sub);
       }
 
@@ -842,7 +848,7 @@
         var confirmBtn = document.createElement("button");
         confirmBtn.type = "button";
         confirmBtn.className = "small confirm-btn";
-        confirmBtn.textContent = "確認此時段";
+        confirmBtn.textContent = "この日時で確定 / Confirm";
         confirmBtn.addEventListener("click", function () {
           updateRecordStatus(record, "已確認");
         });
@@ -851,7 +857,7 @@
         var doneBtn = document.createElement("button");
         doneBtn.type = "button";
         doneBtn.className = "small complete-btn";
-        doneBtn.textContent = "標記已完成";
+        doneBtn.textContent = "完了にする / Complete";
         doneBtn.addEventListener("click", function () {
           updateRecordStatus(record, "已完成");
         });
@@ -862,7 +868,7 @@
       STATUSES.forEach(function (s) {
         var opt = document.createElement("option");
         opt.value = s;
-        opt.textContent = s;
+        opt.textContent = STATUS_LABEL[s] || s;
         if (s === record.status) opt.selected = true;
         select.appendChild(opt);
       });
@@ -874,15 +880,15 @@
       var del = document.createElement("button");
       del.type = "button";
       del.className = "small danger";
-      del.textContent = "刪除";
+      del.textContent = "削除 / Delete";
       del.addEventListener("click", function () {
-        if (!confirm("確定刪除 " + (record.name || "") + " 這筆紀錄？")) return;
+        if (!confirm((record.name || "") + " 様の予約データを削除しますか？ / Delete this booking?")) return;
         NB.saveRecords(NB.getRecords().filter(function (r) { return r.id !== record.id; }));
         recomputeBookedSlots();
         renderRecords();
         renderCalendar();
         renderDayPanel();
-        syncActionToCloud("delete", { id: record.id }, "已從雲端刪除該筆紀錄。");
+        syncActionToCloud("delete", { id: record.id }, "クラウドから削除しました。 / Deleted.");
         autoSyncLocksToGithub();
       });
       actions.appendChild(del);
@@ -1013,7 +1019,7 @@
     renderRecords();
     renderCalendar();
     renderDayPanel();
-    showMessage("已新增一筆紀錄。", "ok");
+    showMessage("予約を追加しました。 / Booking added.", "ok");
     syncActionToCloud("add", {
       id: newRecord.id,
       name: newRecord.name,
@@ -1025,7 +1031,7 @@
       note: newRecord.note,
       status: newRecord.status,
       submitted_at: newRecord.submitted_at
-    }, "已新增並同步至雲端。");
+    }, "予約を追加してクラウドに同期しました。 / Synced.");
   });
 
   // ---------- 雲端鎖定時段同步（透過 Make，無需 GitHub Token） ----------
@@ -1178,7 +1184,7 @@
     renderRecords();
     renderCalendar();
     renderDayPanel();
-    if (!silent) showMessage("已從雲端同步 " + merged.length + " 筆紀錄。", "ok");
+    if (!silent) showMessage("クラウドから " + merged.length + " 件の予約を読み込みました。 / Synced.", "ok");
     return true;
   }
 
@@ -1189,7 +1195,7 @@
       var username = loginUsername.value.trim();
       var password = loginPassword.value;
       if (!username || !password) {
-        showLoginMessage("請輸入帳號與密碼。", "error");
+        showLoginMessage("ユーザー名とパスワードをご入力ください。 / Enter username and password.", "error");
         return;
       }
       if (!config.cloudSyncWebhookUrl) {
@@ -1202,17 +1208,17 @@
         return;
       }
       loginBtn.disabled = true;
-      loginBtn.textContent = "驗證中…";
+      loginBtn.textContent = "認証中… / Verifying…";
       try {
         await pullFromCloud(true, { username: username, password: password });
         saveAuth({ username: username, password: password });
         setLoggedInUI(true);
-        showMessage("登入成功，已載入雲端紀錄。", "ok");
+        showMessage("ログインしました。クラウドデータを読み込みました。 / Logged in.", "ok");
       } catch (err) {
-        showLoginMessage(err.message || "登入失敗，請確認帳號密碼與 Make 情境狀態。", "error");
+        showLoginMessage(err.message || "ログインに失敗しました。ID・パスワードをご確認ください。 / Login failed.", "error");
       } finally {
         loginBtn.disabled = false;
-        loginBtn.textContent = "登入";
+        loginBtn.textContent = "ログイン / Log in";
       }
     });
   }
@@ -1228,7 +1234,7 @@
 
   document.getElementById("pullCloudTop").addEventListener("click", function () {
     pullFromCloud(false).catch(function (err) {
-      showMessage("雲端載入失敗：" + (err.message || "請確認 Make 情境狀態。"), "error");
+      showMessage("クラウド読み込みに失敗しました：" + (err.message || "Make の設定をご確認ください。"), "error");
     });
   });
 
@@ -1253,7 +1259,7 @@
       clearAuth();
       setLoggedInUI(false);
       if (loginUsername && saved.username) loginUsername.value = saved.username;
-      showLoginMessage("登入憑證已失效或 Make 尚未啟用，請重新登入。", "error");
+      showLoginMessage("セッションが無効です。再度ログインしてください。 / Please log in again.", "error");
     }
   })();
 })();
