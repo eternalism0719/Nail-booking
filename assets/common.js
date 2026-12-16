@@ -184,11 +184,22 @@
     return settings;
   }
 
+  function nowJst() {
+    var jst = new Date(Date.now() + 9 * 3600 * 1000);
+    var y = jst.getUTCFullYear();
+    var m = String(jst.getUTCMonth() + 1).padStart(2, "0");
+    var d = String(jst.getUTCDate()).padStart(2, "0");
+    var hh = String(jst.getUTCHours()).padStart(2, "0");
+    var mm = String(jst.getUTCMinutes()).padStart(2, "0");
+    return {
+      date: y + "-" + m + "-" + d,
+      time: hh + ":" + mm,
+      month: y + "-" + m
+    };
+  }
+
   function todayString() {
-    var now = new Date();
-    var m = String(now.getMonth() + 1).padStart(2, "0");
-    var d = String(now.getDate()).padStart(2, "0");
-    return now.getFullYear() + "-" + m + "-" + d;
+    return nowJst().date;
   }
 
   function formatDate(dateStr) {
@@ -264,6 +275,7 @@
     getLocalBookingSettings: getLocalBookingSettings,
     saveLocalBookingSettings: saveLocalBookingSettings,
     fetchBookingSettings: fetchBookingSettings,
+    nowJst: nowJst,
     todayString: todayString,
     formatDate: formatDate,
     formatPrice: formatPrice,

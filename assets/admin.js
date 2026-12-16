@@ -38,7 +38,16 @@
     alertModal: document.getElementById("alertModal"),
     alertTitle: document.getElementById("alertTitle"),
     alertBody: document.getElementById("alertBody"),
-    alertCloseBtn: document.getElementById("alertCloseBtn")
+    alertCloseBtn: document.getElementById("alertCloseBtn"),
+    pastList: document.getElementById("pastRecordList"),
+    pastEmpty: document.getElementById("pastEmptyNote"),
+    jstClockNote: document.getElementById("jstClockNote"),
+    revTotal: document.getElementById("revTotal"),
+    revMonth: document.getElementById("revMonth"),
+    revMonthLabel: document.getElementById("revMonthLabel"),
+    revCount: document.getElementById("revCount"),
+    revAvgLabel: document.getElementById("revAvgLabel"),
+    revBreakdown: document.getElementById("revBreakdown")
   };
 
   document.getElementById("studioName").textContent = config.studioName || "美甲工作室";
@@ -527,10 +536,185 @@
     autoSyncLocksToGithub();
   }
 
+  function isPastInJst(record) {
+    var active = getActiveSlot(record);
+    if (!active.date) return false;
+    var jst = NB.nowJst();
+    if (active.date < jst.date) return true;
+    if (active.date === jst.date && active.time && active.time <= jst.time) return true;
+    return false;
+  }
+
+  function renderPastAndRevenue() {
+    if (!els.pastList) return;
+    var jst = NB.nowJst();
+    if (els.jstClockNote) {
+      els.jstClockNote.textContent = "目前日本時間：" + jst.date.replace(/-/g, "/") + " " + jst.time;
+    }
+
+    var completed = NB.getRecords().filter(function (r) {
+      return r.status === "已完成";
+    }).sort(function (a, b) {
+      var sa = getActiveSlot(a);
+      var sb = getActiveSlot(b);
+      var ka = (sa.date || "0000-00-00") + " " + (sa.time || "");
+      var kb = (sb.date || "0000-00-00") + " " + (sb.time || "");
+      return ka > kb ? -1 : ka < kb ? 1 : 0;
+    });
+
+    var totalRev = 0;
+    var monthRev = 0;
+    var monthCount = 0;
+    var byService = {};
+
+    completed.forEach(function (r) {
+      var price = Number(r.price_jpy || 0);
+      totalRev += price;
+      var slot = getActiveSlot(r);
+      if (slot.date && slot.date.indexOf(jst.month) === 0) {
+        monthRev += price;
+        monthCount++;
+      }
+      var svc = r.service || "其他";
+      if (!byService[svc]) byService[svc] = { revenue: 0, count: 0 };
+      byService[svc].revenue += price;
+      byService[svc].count += 1;
+    });
+
+    var avg = completed.length ? Math.round(totalRev / completed.length) : 0;
+    els.revTotal.textContent = NB.formatPrice(totalRev);
+    els.revMonth.textContent = NB.formatPrice(monthRev);
+    els.revMonthLabel.textContent = jst.month.replace("-", " 年 ") + " 月收入（" + monthCount + " 筆）";
+    els.revCount.textContent = completed.length + " 筆";
+    els.revAvgLabel.textContent = "平均客單價 " + NB.formatPrice(avg);
+
+    if (els.revBreakdown) {
+      els.revBreakdown.innerHTML = "";
+      var svcNames = Object.keys(byService).sort(function (a, b) {
+        return byService[b].revenue - byService[a].revenue;
+      });
+      if (svcNames.length) {
+        var heading = document.createElement("div");
+        heading.className = "rev-subhead";
+        heading.textContent = "各服務收入統計";
+        els.revBreakdown.appendChild(heading);
+
+        svcNames.forEach(function (svc) {
+          var item = byService[svc];
+          var pct = totalRev > 0 ? Math.round((item.revenue / totalRev) * 100) : 0;
+          var line = document.createElement("div");
+          line.className = "rev-bar-row";
+
+          var metaRow = document.createElement("div");
+          metaRow.className = "rev-bar-meta";
+          var left = document.createElement("span");
+          left.textContent = svc + "（" + item.count + " 筆）";
+          var right = document.createElement("strong");
+          right.textContent = NB.formatPrice(item.revenue) + "（" + pct + "%）";
+          metaRow.appendChild(left);
+          metaRow.appendChild(right);
+          line.appendChild(metaRow);
+
+          var track = document.createElement("div");
+          track.className = "rev-bar-track";
+          var fill = document.createElement("div");
+          fill.className = "rev-bar-fill";
+          fill.style.width = pct + "%";
+          track.appendChild(fill);
+          line.appendChild(track);
+
+          els.revBreakdown.appendChild(line);
+        });
+      }
+    }
+
+    els.pastList.innerHTML = "";
+    els.pastEmpty.hidden = completed.length > 0;
+
+    completed.forEach(function (record) {
+      var row = document.createElement("div");
+      row.className = "record past-record";
+
+      if (record.image_data_url) {
+        var img = document.createElement("img");
+        img.className = "thumb";
+        img.src = record.image_data_url;
+        img.alt = "參考圖片";
+        img.title = "點圖放大";
+        img.addEventListener("click", function () { openImage(record.image_data_url); });
+        row.appendChild(img);
+      }
+
+      var main = document.createElement("div");
+      main.className = "main";
+
+      var title = document.createElement("div");
+      title.className = "title";
+      title.textContent = record.name || "（未填名字）";
+      var badge = document.createElement("span");
+      badge.className = "badge badge-done";
+      badge.textContent = "已完成";
+      title.appendChild(badge);
+      main.appendChild(title);
+
+      var slot = getActiveSlot(record);
+      var meta = document.createElement("div");
+      meta.className = "meta";
+      meta.textContent =
+        (record.service || "") + "・" + NB.formatPrice(record.price_jpy) +
+        (slot.date ? "・" + NB.formatDate(slot.date) + " " + (slot.time || "") : "");
+      main.appendChild(meta);
+
+      if (record.note) {
+        var noteMeta = document.createElement("div");
+        noteMeta.className = "meta";
+        noteMeta.textContent = "備註：" + record.note;
+        main.appendChild(noteMeta);
+      }
+
+      var actions = document.createElement("div");
+      actions.className = "actions";
+
+      var select = document.createElement("select");
+      STATUSES.forEach(function (s) {
+        var opt = document.createElement("option");
+        opt.value = s;
+        opt.textContent = s;
+        if (s === record.status) opt.selected = true;
+        select.appendChild(opt);
+      });
+      select.addEventListener("change", function () {
+        updateRecordStatus(record, select.value);
+      });
+      actions.appendChild(select);
+
+      var del = document.createElement("button");
+      del.type = "button";
+      del.className = "small danger";
+      del.textContent = "刪除";
+      del.addEventListener("click", function () {
+        if (!confirm("確定刪除 " + (record.name || "") + " 這筆紀錄？")) return;
+        NB.saveRecords(NB.getRecords().filter(function (r) { return r.id !== record.id; }));
+        recomputeBookedSlots();
+        renderRecords();
+        renderCalendar();
+        renderDayPanel();
+        syncActionToCloud("delete", { id: record.id }, "已從雲端刪除該筆紀錄。");
+        autoSyncLocksToGithub();
+      });
+      actions.appendChild(del);
+
+      main.appendChild(actions);
+      row.appendChild(main);
+      els.pastList.appendChild(row);
+    });
+  }
+
   function renderRecords() {
     var keyword = els.search.value.trim().toLowerCase();
     var status = els.statusFilter.value;
     var records = sortedRecords().filter(function (r) {
+      if (r.status === "已完成") return false;
       if (status && r.status !== status) return false;
       if (keyword) {
         var hay = [r.id, r.name, r.service, r.customer_email, r.preferred_date].join(" ").toLowerCase();
@@ -567,6 +751,12 @@
       badge.className = "badge " + (STATUS_CLASS[statusText] || "badge-pending");
       badge.textContent = statusText;
       title.appendChild(badge);
+      if (record.status === "已確認" && isPastInJst(record)) {
+        var overdueBadge = document.createElement("span");
+        overdueBadge.className = "badge badge-overdue";
+        overdueBadge.textContent = "已過預約時間（JST）";
+        title.appendChild(overdueBadge);
+      }
       main.appendChild(title);
 
       var meta = document.createElement("div");
@@ -657,6 +847,15 @@
           updateRecordStatus(record, "已確認");
         });
         actions.appendChild(confirmBtn);
+      } else if (record.status === "已確認" && isPastInJst(record)) {
+        var doneBtn = document.createElement("button");
+        doneBtn.type = "button";
+        doneBtn.className = "small complete-btn";
+        doneBtn.textContent = "標記已完成";
+        doneBtn.addEventListener("click", function () {
+          updateRecordStatus(record, "已完成");
+        });
+        actions.appendChild(doneBtn);
       }
 
       var select = document.createElement("select");
@@ -694,6 +893,7 @@
     });
 
     renderStats();
+    renderPastAndRevenue();
   }
 
   els.search.addEventListener("input", renderRecords);

@@ -1147,3 +1147,76 @@ button.confirm-btn:hover { opacity: 0.9; border-color: var(--ok); }
   .cal-cell { min-height: 54px; padding: 4px; }
   .cal-tag { font-size: 0.65rem; padding: 0 4px; }
 }
+
+/* ---------- 過去訂單與收入統計 ---------- */
+.badge-overdue { background: #fff0e5; color: #b54708; }
+
+button.complete-btn {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+button.complete-btn:hover { background: var(--accent-dark); border-color: var(--accent-dark); }
+
+.past-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.past-head h2 { margin: 0; }
+
+.revenue-stats { margin-bottom: 14px; }
+
+.rev-breakdown {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #fdf9fa;
+  border: 1px solid var(--border);
+}
+
+.rev-breakdown:empty { display: none; }
+
+.rev-subhead {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--muted);
+  margin-bottom: 2px;
+}
+
+.rev-bar-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rev-bar-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.88rem;
+  color: var(--ink);
+}
+
+.rev-bar-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  overflow: hidden;
+}
+
+.rev-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #eeb4ac, var(--accent));
+}
+
+.past-record {
+  background: #faf9fa;
+}

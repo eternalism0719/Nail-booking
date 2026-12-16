@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.4.0 (2026-12-16) 日本時間判斷、過去訂單下存與已完成收入統計
+
+### 1. 日本標準時間基準 (`assets/common.js`)
+- **改動內容**：新增 `nowJst()`（固定使用 `UTC+9` 日本標準時間計算 `YYYY-MM-DD`、`HH:MM`、`YYYY-MM`），並讓 `todayString()` 改用日本時間日期。
+
+### 2. 過去訂單區與收入數據統計 (`admin.html`、`assets/admin.js`、`assets/styles.css`)
+- **改動內容**：
+  - 新增 `isPastInJst(record)` 依日本時間比對預約日期與時段；已確認但已過預約時間的訂單會顯示「已過預約時間（JST）」標籤與一鍵「標記已完成」按鈕。
+  - 所有狀態為「已完成」的訂單會自動從上方進行中清單移至下方「過去訂單與收入統計（已完成）」區塊（`#pastRecordList`）。
+  - 新增 `renderPastAndRevenue()` 統計數據展示：累計已完成總收入、日本時間當月收入與筆數、已完成總筆數、平均客單價，以及各美甲服務的收入占比長條圖（`#revBreakdown`）。
+
+---
+
 ## v1.3.0 (2026-12-16) 店家美化行事曆、3 選 1 確認時段與時段鎖定防呆
 
 ### 1. 紀錄頁簡化與美化行事曆 (`admin.html`、`assets/admin.js`、`assets/styles.css`)

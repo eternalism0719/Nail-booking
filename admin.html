@@ -83,18 +83,41 @@
         <div class="toolbar">
           <input type="search" id="searchInput" placeholder="搜尋名字或服務">
           <select id="statusFilter">
-            <option value="">全部狀態</option>
+            <option value="">全部狀態（不含已完成）</option>
             <option>待確認</option>
             <option>已確認</option>
-            <option>已完成</option>
             <option>已取消</option>
           </select>
           <button type="button" id="pullCloudTop" class="small">重新整理</button>
           <button type="button" id="exportCsv" class="small">匯出 CSV</button>
         </div>
         <div id="recordList"></div>
-        <p class="note" id="emptyNote" hidden>目前沒有紀錄。</p>
+        <p class="note" id="emptyNote" hidden>目前沒有進行中的預約紀錄。</p>
         <div class="message" id="adminMessage" role="status"></div>
+      </section>
+
+      <section class="card">
+        <div class="past-head">
+          <h2>過去訂單與收入統計（已完成）</h2>
+          <span class="note" id="jstClockNote" style="margin:0"></span>
+        </div>
+        <div class="stats revenue-stats">
+          <div class="stat">
+            <div class="num" id="revTotal">¥0</div>
+            <div class="label">累計已完成總收入</div>
+          </div>
+          <div class="stat">
+            <div class="num" id="revMonth">¥0</div>
+            <div class="label" id="revMonthLabel">本月已完成收入</div>
+          </div>
+          <div class="stat">
+            <div class="num" id="revCount">0 筆</div>
+            <div class="label" id="revAvgLabel">平均客單價 ¥0</div>
+          </div>
+        </div>
+        <div class="rev-breakdown" id="revBreakdown"></div>
+        <div id="pastRecordList" style="margin-top:14px"></div>
+        <p class="note" id="pastEmptyNote" hidden>尚無已完成的過去訂單。</p>
       </section>
 
       <section class="card">
