@@ -1028,123 +1028,25 @@
     }, "已新增並同步至雲端。");
   });
 
-  // ---------- GitHub 線上同步（closed-dates.json 含整天公休＋關閉時段＋已確認預約） ----------
-  var GH_KEY = "nailBooking.githubSync.v1";
-  var ghRepoInput = document.getElementById("ghRepo");
-  var ghBranchInput = document.getElementById("ghBranch");
-  var ghTokenInput = document.getElementById("ghToken");
-  var ghSyncNote = document.getElementById("ghSyncNote");
-
-  function loadGhConnection() {
-    try {
-      var raw = localStorage.getItem(GH_KEY);
-      if (!raw) return { repo: "", branch: "main", token: "" };
-      var saved = JSON.parse(raw);
-      if (ghRepoInput) ghRepoInput.value = saved.repo || "";
-      if (ghBranchInput) ghBranchInput.value = saved.branch || "main";
-      if (ghTokenInput) ghTokenInput.value = saved.token || "";
-      return {
-        repo: saved.repo || "",
-        branch: saved.branch || "main",
-        token: saved.token || ""
-      };
-    } catch (e) {
-      return { repo: "", branch: "main", token: "" };
-    }
-  }
-
-  function saveGhConnection() {
-    var conn = {
-      repo: ghRepoInput ? ghRepoInput.value.trim() : "",
-      branch: (ghBranchInput ? ghBranchInput.value.trim() : "") || "main",
-      token: ghTokenInput ? ghTokenInput.value.trim() : ""
-    };
-    localStorage.setItem(GH_KEY, JSON.stringify(conn));
-    return conn;
-  }
-
-  function toBase64(text) {
-    var bytes = new TextEncoder().encode(text);
-    var binary = "";
-    bytes.forEach(function (b) { binary += String.fromCharCode(b); });
-    return btoa(binary);
-  }
-
-  async function githubPutFile(conn, path, content, message) {
-    var api = "https://api.github.com/repos/" + conn.repo + "/contents/" + path;
-    var headers = {
-      "Authorization": "Bearer " + conn.token,
-      "Accept": "application/vnd.github+json",
-      "X-GitHub-Api-Version": "2022-11-28"
-    };
-    var sha = null;
-    var getRes = await fetch(api + "?ref=" + encodeURIComponent(conn.branch), { headers: headers });
-    if (getRes.ok) {
-      sha = (await getRes.json()).sha || null;
-    } else if (getRes.status !== 404) {
-      throw new Error(path + " 讀取失敗（HTTP " + getRes.status + "）");
-    }
-    var body = { message: message, content: toBase64(content), branch: conn.branch };
-    if (sha) body.sha = sha;
-    var putRes = await fetch(api, {
-      method: "PUT",
-      headers: Object.assign({ "Content-Type": "application/json" }, headers),
-      body: JSON.stringify(body)
-    });
-    if (!putRes.ok) {
-      var detail = "";
-      try { detail = (await putRes.json()).message || ""; } catch (e) { /* 忽略 */ }
-      throw new Error(path + " 同步失敗（HTTP " + putRes.status + "）" + (detail ? "：" + detail : ""));
-    }
-  }
-
+  // ---------- 雲端鎖定時段同步（透過 Make，無需 GitHub Token） ----------
   function buildLocksJson() {
     return JSON.stringify({
       closedDates: closedWorkingCopy,
       closedSlots: closedSlotsCopy,
       bookedSlots: bookedSlotsCopy
-    }, null, 2) + "\n";
-  }
-
-  async function syncLocksToGithub(manual) {
-    var conn = manual ? saveGhConnection() : loadGhConnection();
-    if (!/^[^/\s]+\/[^/\s]+$/.test(conn.repo) || !conn.token) {
-      if (manual && ghSyncNote) ghSyncNote.textContent = "請先填寫 GitHub repo（owner/repo）與 Token。";
-      return;
-    }
-    if (ghSyncNote) ghSyncNote.textContent = "正在同步鎖定時段到 GitHub…";
-    try {
-      await githubPutFile(conn, "closed-dates.json", buildLocksJson(), "Update schedule locks from admin page");
-      if (ghSyncNote) {
-        ghSyncNote.textContent = "已同步鎖定時段至 GitHub（約 1 分鐘後新客戶表單會同步鎖定）。";
-      }
-    } catch (err) {
-      if (ghSyncNote) ghSyncNote.textContent = err.message || "GitHub 同步失敗。";
-    }
+    });
   }
 
   function autoSyncLocksToGithub() {
-    syncLocksToGithub(false);
+    syncActionToCloud("save_locks", { locks_json: buildLocksJson() });
   }
 
-  loadGhConnection();
-  document.getElementById("saveGhConnection").addEventListener("click", function () {
-    saveGhConnection();
-    ghSyncNote.textContent = "連線設定已儲存在這台裝置。";
-  });
-  document.getElementById("syncOnline").addEventListener("click", function () {
-    syncLocksToGithub(true);
-  });
-  document.getElementById("downloadClosed").addEventListener("click", function () {
-    NB.download("closed-dates.json", buildLocksJson(), "application/json");
-  });
-
-  // 初次載入合併 closed-dates.json
+  // 初次載入合併 closed-dates.json 與遠端 public_locks
   NB.fetchScheduleLocks().then(function (locks) {
-    if (!closedWorkingCopy.length && locks.closedDates.length) {
+    if (locks.closedDates.length) {
       closedWorkingCopy = NB.saveLocalClosedDates(locks.closedDates);
     }
-    if (!Object.keys(closedSlotsCopy).length && Object.keys(locks.closedSlots).length) {
+    if (Object.keys(locks.closedSlots).length) {
       closedSlotsCopy = NB.saveLocalClosedSlots(locks.closedSlots);
     }
     recomputeBookedSlots();
@@ -1264,6 +1166,14 @@
       return rec;
     });
     NB.saveRecords(merged);
+    if (data && !Array.isArray(data)) {
+      if (Array.isArray(data.closedDates)) {
+        closedWorkingCopy = NB.saveLocalClosedDates(data.closedDates);
+      }
+      if (data.closedSlots && typeof data.closedSlots === "object") {
+        closedSlotsCopy = NB.saveLocalClosedSlots(data.closedSlots);
+      }
+    }
     recomputeBookedSlots();
     renderRecords();
     renderCalendar();

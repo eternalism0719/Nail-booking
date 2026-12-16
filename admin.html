@@ -155,34 +155,6 @@
         </div>
         <p class="note" id="bookingSettingsNote"></p>
       </section>
-
-      <section class="card">
-        <details class="manual">
-          <summary>GitHub 鎖定時段同步設定（讓新客戶表單同步鎖定已確認／關閉時段）</summary>
-          <p class="note" style="margin-top:10px">
-            設定完成後，每次在行事曆關閉時段／整天或確認客人預約時，系統會自動把最新鎖定狀態寫回 GitHub 的 <code>closed-dates.json</code>，新客戶表單約 1 分鐘後就會同步鎖定。Token 只存在這台裝置的瀏覽器。
-          </p>
-          <div class="inline-form">
-            <label>GitHub repo（owner/repo）
-              <input type="text" id="ghRepo" placeholder="eternalism0719/Nail-booking">
-            </label>
-            <label>Branch
-              <input type="text" id="ghBranch" placeholder="main">
-            </label>
-          </div>
-          <div class="inline-form" style="margin-top:10px">
-            <label>GitHub Token
-              <input type="password" id="ghToken" placeholder="github_pat_..." autocomplete="off">
-            </label>
-          </div>
-          <div class="toolbar" style="margin-top:14px;margin-bottom:0">
-            <button type="button" id="saveGhConnection">儲存連線設定</button>
-            <button type="button" id="syncOnline">立即同步鎖定狀態到 GitHub</button>
-            <button type="button" id="downloadClosed">下載 closed-dates.json</button>
-          </div>
-          <p class="note" id="ghSyncNote"></p>
-        </details>
-      </section>
     </div>
 
     <footer class="site">

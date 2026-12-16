@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.5.0 (2026-12-16) 移除 GitHub Token 依賴，改為全 Make 雲端鎖定同步
+
+### 1. 紀錄頁簡化 (`admin.html`、`assets/admin.js`)
+- **問題**：原本跨裝置同步「關閉日期／鎖定時段」需在每台新手機或電腦手動貼入 GitHub Token。
+- **改動內容**：
+  - 移除 `admin.html` 中的「GitHub 鎖定時段同步設定」卡片與相關 DOM 操作。
+  - `assets/admin.js` 移除 GitHub REST API 上傳邏輯，改為在確認預約或關閉時段／整天時自動呼叫 Make `action=save_locks`（傳送 `locks_json`）；登入拉取時若 Make 一併回傳 `closedDates` / `closedSlots` 也會自動合併套用。
+
+### 2. 客人表單即時讀取鎖定 (`assets/common.js`)
+- **改動內容**：`fetchScheduleLocks()` 在未設定 `remoteClosedDatesUrl` 時，會自動向 `config.cloudSyncWebhookUrl` 發送唯讀的 `action=public_locks` 請求讀取雲端鎖定時段（僅含日期與時段，無任何客人個資）。
+
+---
+
 ## v1.4.0 (2026-12-16) 日本時間判斷、過去訂單下存與已完成收入統計
 
 ### 1. 日本標準時間基準 (`assets/common.js`)

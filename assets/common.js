@@ -99,23 +99,33 @@
     var bookedSlotsSetMap = {};
     mergeSlotMap(bookedSlotsSetMap, getLocalBookedSlots());
 
-    async function loadFrom(url) {
+    function applyLockData(data) {
+      if (!data) return;
+      var list = Array.isArray(data) ? data : (data.closedDates || []);
+      list.forEach(function (d) { closedDatesSet.add(d); });
+      if (!Array.isArray(data)) {
+        mergeSlotMap(closedSlotsSetMap, data.closedSlots);
+        mergeSlotMap(bookedSlotsSetMap, data.bookedSlots);
+      }
+    }
+
+    async function loadFrom(url, options) {
       try {
-        var res = await fetch(url, { cache: "no-store" });
+        var res = await fetch(url, options || { cache: "no-store" });
         if (!res.ok) return;
-        var data = await res.json();
-        var list = Array.isArray(data) ? data : (data.closedDates || []);
-        list.forEach(function (d) { closedDatesSet.add(d); });
-        if (data && !Array.isArray(data)) {
-          mergeSlotMap(closedSlotsSetMap, data.closedSlots);
-          mergeSlotMap(bookedSlotsSetMap, data.bookedSlots);
-        }
+        var text = await res.text();
+        if (!text) return;
+        applyLockData(JSON.parse(text));
       } catch (e) { /* 忽略 */ }
     }
 
     await loadFrom("closed-dates.json");
     if (config.remoteClosedDatesUrl) {
       await loadFrom(config.remoteClosedDatesUrl);
+    } else if (config.cloudSyncWebhookUrl) {
+      var lockBody = new FormData();
+      lockBody.append("action", "public_locks");
+      await loadFrom(config.cloudSyncWebhookUrl, { method: "POST", body: lockBody });
     }
 
     var closedSlots = {};
