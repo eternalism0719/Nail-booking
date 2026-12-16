@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.2.2 (2026-12-16) 支援 Make Google Sheets 數字鍵值物件格式
+
+### `assets/admin.js`
+- **問題**：Make 的 Google Sheets 模組有時回傳以 `"0"`、`"1"` 作為鍵名的物件而非標準陣列，導致 `Array.isArray(raw)` 未命中。
+- **改動內容**：將 `normalizeRecord(raw)` 判斷條件改為 `Array.isArray(raw) || (raw && raw["0"] !== undefined)`。
+
+---
+
 ## v1.2.1 (2026-12-16) 修正雲端同步陣列與試算表日期時間序列值解析
 
 ### `assets/admin.js`

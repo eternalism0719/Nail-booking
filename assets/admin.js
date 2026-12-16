@@ -222,7 +222,7 @@
   }
 
   function normalizeRecord(raw) {
-    if (Array.isArray(raw)) {
+    if (Array.isArray(raw) || (raw && raw["0"] !== undefined)) {
       var cols = [
         "id", "name", "service", "price_jpy", "preferred_date", "preferred_time",
         "status", "submitted_at", "customer_email",
