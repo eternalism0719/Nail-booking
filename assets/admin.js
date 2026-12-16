@@ -222,21 +222,46 @@
   }
 
   function normalizeRecord(raw) {
+    if (Array.isArray(raw)) {
+      var cols = [
+        "id", "name", "service", "price_jpy", "preferred_date", "preferred_time",
+        "status", "submitted_at", "customer_email",
+        "preferred_date_2", "preferred_time_2",
+        "preferred_date_3", "preferred_time_3", "note"
+      ];
+      var obj = {};
+      cols.forEach(function (c, i) { obj[c] = raw[i]; });
+      raw = obj;
+    }
+    function fixDate(v) {
+      if (v && /^\d{5}(\.\d+)?$/.test(String(v))) {
+        var d = new Date(Math.round((Number(v) - 25569) * 86400000));
+        return d.toISOString().slice(0, 10);
+      }
+      return v || "";
+    }
+    function fixTime(v) {
+      if (v && /^0\.\d+$/.test(String(v))) {
+        var mins = Math.round(Number(v) * 1440);
+        return String(Math.floor(mins / 60)).padStart(2, "0") + ":" + String(mins % 60).padStart(2, "0");
+      }
+      return v || "";
+    }
+    var statusVal = raw.status || raw["狀態"];
     return {
       id: raw.id || NB.makeId(),
       name: raw.name || raw["名字"] || "",
       service: raw.service || raw["服務"] || "",
       price_jpy: Number(raw.price_jpy || raw.price || raw["金額"] || 0),
-      preferred_date: raw.preferred_date || raw.date || raw["日期"] || "",
-      preferred_time: raw.preferred_time || raw.time || raw["時間"] || "",
-      status: STATUSES.indexOf(raw.status || raw["狀態"]) !== -1
-        ? (raw.status || raw["狀態"]) : "待確認",
+      preferred_date: fixDate(raw.preferred_date || raw.date || raw["日期"]),
+      preferred_time: fixTime(raw.preferred_time || raw.time || raw["時間"]),
+      status: STATUSES.indexOf(statusVal) !== -1 ? statusVal : "待確認",
       submitted_at: raw.submitted_at || "",
       customer_email: raw.customer_email || raw.email || raw["Email"] || "",
-      preferred_date_2: raw.preferred_date_2 || "",
-      preferred_time_2: raw.preferred_time_2 || "",
-      preferred_date_3: raw.preferred_date_3 || "",
-      preferred_time_3: raw.preferred_time_3 || "",
+      preferred_date_2: fixDate(raw.preferred_date_2),
+      preferred_time_2: fixTime(raw.preferred_time_2),
+      preferred_date_3: fixDate(raw.preferred_date_3),
+      preferred_time_3: fixTime(raw.preferred_time_3),
       note: raw.note || raw["備註"] || "",
       image_data_url: raw.image_data_url || ""
     };
