@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>預約紀錄｜美甲工作室</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+  <div class="wrap wide">
+    <header class="site">
+      <h1 id="studioName">美甲工作室</h1>
+      <p>預約紀錄（店家用）</p>
+    </header>
+
+    <div class="card">
+      <div class="stats">
+        <div class="stat"><div class="num" id="statTotal">0</div><div class="label">全部紀錄</div></div>
+        <div class="stat"><div class="num" id="statUpcoming">0</div><div class="label">未來預約</div></div>
+        <div class="stat"><div class="num" id="statPending">0</div><div class="label">待確認</div></div>
+      </div>
+      <p class="note" style="margin-bottom:0">
+        紀錄存在這台裝置的瀏覽器裡。客人從表單送出的預約會經 Make 寄到信箱；
+        要跨裝置保存，請在 Make 同時寫入 Google 試算表，再把 CSV 匯入這裡。
+        這一頁不要連結到公開表單上，也不要把網址分享給客人。
+      </p>
+    </div>
+
+    <section class="card">
+      <h2>預約紀錄</h2>
+      <div class="toolbar">
+        <input type="search" id="searchInput" placeholder="搜尋名字或服務">
+        <select id="statusFilter">
+          <option value="">全部狀態</option>
+          <option>待確認</option>
+          <option>已確認</option>
+          <option>已完成</option>
+          <option>已取消</option>
+        </select>
+        <button type="button" id="exportCsv">匯出 CSV</button>
+        <button type="button" id="exportJson">匯出 JSON</button>
+        <button type="button" id="importBtn">匯入 CSV／JSON</button>
+        <input type="file" id="importFile" accept=".csv,.json" hidden>
+      </div>
+      <div id="recordList"></div>
+      <p class="note" id="emptyNote" hidden>目前沒有紀錄。客人送出表單後會寄到信箱，你也可以在下面手動新增。</p>
+      <div class="message" id="adminMessage" role="status"></div>
+    </section>
+
+    <section class="card">
+      <details class="manual">
+        <summary>手動新增一筆紀錄（例如從信箱看到的預約）</summary>
+        <form id="manualForm" style="margin-top:14px">
+          <div class="inline-form">
+            <label>名字 *<input type="text" id="mName" required></label>
+            <label>Email<input type="email" id="mEmail" placeholder="客人 Email"></label>
+            <label>備註<input type="text" id="mNote" placeholder="特殊需求（選填）"></label>
+            <label>服務<select id="mService"></select></label>
+            <label>金額（¥）<input type="number" id="mPrice" step="100"></label>
+          </div>
+          <div class="inline-form" style="margin-top:10px">
+            <label>日期<input type="date" id="mDate"></label>
+            <label>時間<select id="mTime"></select></label>
+            <label>參考圖片<input type="file" id="mImage" accept="image/*"></label>
+          </div>
+          <button type="submit" class="primary" style="margin-top:14px">新增紀錄</button>
+        </form>
+      </details>
+    </section>
+
+    <section class="card">
+      <h2>可預約日期範圍</h2>
+      <div class="inline-form">
+        <label>從今天起第幾天開始開放
+          <input type="number" id="bookingStartOffset" min="0" max="365" step="1">
+        </label>
+        <label>開放幾天內的日期
+          <input type="number" id="bookingWindow" min="1" max="365" step="1">
+        </label>
+        <button type="button" id="saveBookingSettings">儲存設定</button>
+      </div>
+      <p class="note" id="bookingSettingsNote"></p>
+      <p class="note">
+        例如：開始 1、開放 30 = 客人只能選明天起 30 天內的週一至週五。
+        儲存後立刻套用到「這台裝置」開的表單；要同步給所有客人，
+        請按「下載 booking-settings.json」放回 GitHub repo 取代舊檔並 commit。
+      </p>
+      <div class="toolbar" style="margin-bottom:0">
+        <button type="button" id="downloadBookingSettings">下載 booking-settings.json</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>關閉某天（不接受預約）</h2>
+      <div class="inline-form">
+        <label>要關閉的日期<input type="date" id="closeDateInput"></label>
+        <button type="button" id="addClosedDate">關閉這一天</button>
+      </div>
+      <div class="closed-list" id="closedList"></div>
+      <p class="note">
+        在這裡關閉的日期會立刻套用到「這台裝置」開的表單，方便測試。
+        要讓所有客人都不選這一天，請按下面「下載 closed-dates.json」，
+        把檔案放回 GitHub repo 取代舊檔並 commit，表單頁就會讀到新清單。
+      </p>
+      <div class="toolbar" style="margin-bottom:0">
+        <button type="button" id="downloadClosed">下載 closed-dates.json</button>
+        <button type="button" id="importClosedBtn">匯入 closed-dates.json</button>
+        <input type="file" id="importClosedFile" accept=".json" hidden>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>GitHub 線上同步（改完直接生效）</h2>
+      <p class="note">
+        設定好之後，店家在這頁改「可預約日期範圍」和「關閉日期」，
+        按同步就會直接寫回 GitHub，客人表單重新整理後讀到新設定，
+        不用再下載檔案手動 commit。Token 只存在這台裝置的瀏覽器，
+        請用 Fine-grained token、只授權這個 repo 的 Contents 讀寫。
+      </p>
+      <div class="inline-form">
+        <label>GitHub repo（owner/repo）
+          <input type="text" id="ghRepo" placeholder="yourname/nail-booking">
+        </label>
+        <label>Branch
+          <input type="text" id="ghBranch" placeholder="main">
+        </label>
+      </div>
+      <div class="inline-form" style="margin-top:10px">
+        <label>GitHub Token
+          <input type="password" id="ghToken" placeholder="github_pat_..." autocomplete="off">
+        </label>
+      </div>
+      <div class="toolbar" style="margin-top:14px;margin-bottom:0">
+        <button type="button" id="saveGhConnection">儲存連線設定</button>
+        <button type="button" id="syncOnline">同步日期範圍＋關閉日期到 GitHub</button>
+      </div>
+      <p class="note" id="ghSyncNote"></p>
+    </section>
+
+    <section class="card">
+      <h2>Make 串聯檢查</h2>
+      <p class="note" id="webhookStatus"></p>
+      <p class="note">
+        在 Make 的 Custom webhook 等待資料（Redetermine data structure）時，
+        先按「有圖測試」送出一筆含測試圖片的資料，讓 Make 一次辨識全部 14 個欄位：
+        id、name、customer_email、service、price_jpy、preferred_date、
+        preferred_time、preferred_date_2、preferred_time_2、preferred_date_3、
+        preferred_time_3、note、submitted_at、reference_image。
+        情境啟用後，再各按一次有圖／無圖測試，確認兩封信（客人確認信＋
+        店家通知信）與試算表都正常；無圖那筆不帶 reference_image，
+        專門驗證 Router 的無圖路線。測試的客人確認信會寄到
+        config.js 的 testCustomerEmail。注意：情境啟用後再按，測試資料
+        會真的寫進試算表並寄出信件，名字會標明「測試客人」，事後刪掉即可。
+      </p>
+      <div class="toolbar" style="margin-bottom:0">
+        <button type="button" class="primary" id="sendTestToMake">有圖測試：送出到 Make</button>
+        <button type="button" id="sendTestNoImageToMake">無圖測試：送出到 Make</button>
+      </div>
+      <div class="message" id="makeMessage" role="status"></div>
+    </section>
+
+    <footer class="site">
+      <p><a href="index.html">回到預約表單</a></p>
+    </footer>
+  </div>
+
+  <script src="assets/config.js"></script>
+  <script src="assets/common.js"></script>
+  <script src="assets/admin.js"></script>
+</body>
+</html>

@@ -1,0 +1,54 @@
+# Changelog
+
+## v1.0.1 (2026-12-16) 圖片上傳驗證與重置修正
+
+### `assets/form.js`
+- **問題**：
+  1. `fileInput` 未驗證 `file.type.startsWith("image/")`，若使用者選到非圖片檔案仍會嘗試產生預覽。
+  2. 點擊「移除圖片」或表單送出重置時，將 `#uploadBox` 文字覆蓋為純文字，破壞原本的 `<span class="upload-icon">＋</span><span>選擇圖片</span>` 結構，且送出重置時未呼叫 `URL.revokeObjectURL(previewUrl)` 釋放記憶體。
+- **改動內容**：
+  1. 新增 `file.type` 圖片類型檢查並顯示錯誤提示。
+  2. 新增 `resetImageUpload()` 函式，統一還原 `#uploadBox` 原始 HTML 結構、清空 `fileInput` 並釋放 `previewUrl`。
+- **改動程式碼**：
+  - `assets/form.js`：`resetImageUpload()`、`fileInput` `change` 監聽器、表單 `submit` 成功後重置區塊。
+
+---
+
+## v1.0.0 (2026-12-16) 網頁完善與 Make 串聯補強
+
+### 1. 共用工具 (`assets/common.js`)
+- **問題**：`formatPrice()` 直接使用 `Number(price || 0)`，若 CSV 匯入時金額包含貨幣符號或千分位逗號（例如 `¥1,500` 或 `1,500`），會導致 `NaN`。
+- **改動內容**：新增 `parsePrice(value)` 函式先清除非數字字元後再轉為數值，並讓 `formatPrice()` 與 `admin.js` 的匯入解析共用此函式。
+- **改動程式碼**：
+  - `assets/common.js`：`parsePrice(value)`、`formatPrice(price)`，並於 `window.NailBooking` 匯出 `parsePrice`。
+
+### 2. 預約表單頁 (`index.html`、`assets/form.js`)
+- **問題**：
+  1. 尚未設定 `makeWebhookUrl` 時，表單頁沒有明顯的測試模式提示，容易誤以為已上線。
+  2. 價格快速按鈕沒有選中狀態高亮。
+  3. 圖片上傳僅支援點擊，未支援拖曳上傳、未驗證 MIME 類型（非圖片檔），且送出重置時未呼叫 `URL.revokeObjectURL` 釋放預覽記憶體。
+  4. 送往 Make 的 `FormData` 未包含前端產生的 `id`（預約編號），導致從 Google 試算表匯出 CSV 再匯入 `admin.html` 時難以精準對應同一筆紀錄；送出後也缺少預約摘要與自動捲動至訊息區。
+- **改動內容**：
+  1. `index.html` 新增 `#testModeBadge`，當 `makeWebhookUrl` 為空時顯示「測試模式（尚未設定 Make Webhook）」。
+  2. `assets/form.js` 實作價格快速按鈕 `active` 狀態與 `aria-pressed` 同步。
+  3. `assets/form.js` 新增拖曳上傳（`dragover` / `dragleave` / `drop`）、`file.type.startsWith("image/")` 驗證，以及 `resetImageSelection()` 統一清理預覽與 ObjectURL。
+  4. `assets/form.js` 送出時於 `FormData` 附加 `id` 欄位，並於送出成功訊息顯示預約摘要（編號、日期、時間、服務、金額）且捲動至 `#formMessage`。
+
+### 3. 店家紀錄頁 (`admin.html`、`assets/admin.js`)
+- **問題**：
+  1. 四種預約狀態徽章皆為相同顏色，不易快速區分「待確認」與「已確認」。
+  2. 搜尋僅比對名字與服務，無法搜尋日期或預約編號；圖片放大檢視不支援按 `ESC` 關閉。
+  3. CSV 匯入未檢查空檔案（`rows.length < 2`），且中文欄位名稱支援較少、價格含符號/逗號時會變 `NaN`。
+  4. 關閉日期區塊缺少「重新載入 `closed-dates.json`」與「清除已過期日期」功能，且未檢查重複加入同一天。
+  5. 缺少一鍵測試 Make Webhook 的工具，店家在 Make 設定「Determine data structure」時需手動填完整表單。
+- **改動內容**：
+  1. `assets/admin.js` 加入 `STATUS_CLASS` 對應 `badge-pending`、`badge-confirmed`、`badge-done`、`badge-cancelled`。
+  2. 擴充搜尋關鍵字比對 `id`、`name`、`service`、`preferred_date`，並在紀錄列顯示 `編號`。`openImage()` 支援按 `Escape` 關閉並清除監聽器。
+  3. `parseCsv` 匯入前檢查 `rows.length < 2`；`normalizeRecord()` 使用 `NB.parsePrice()` 並擴充支援 `預約編號`、`姓名`、`美甲服務`、`金額(JPY)`、`預約日期`、`預約時間`、`送出時間` 等欄位名稱。
+  4. 新增 `#reloadClosed`（重新載入並合併 `closed-dates.json`）、`#pruneClosed`（清除小於今天的過期日期）與重複日期檢查。
+  5. 新增「Make 串聯檢查」區塊（`#webhookStatusText`、`#testWebhookBtn`、`#webhookMessage`），可顯示目前模式並一鍵送出含 1x1 測試圖片與全 8 欄位的 `FormData` 至 Make。
+
+### 4. 樣式與文件 (`assets/styles.css`、`README.md`)
+- **改動內容**：
+  - `assets/styles.css` 新增 `.test-badge`、`.price-quick button.active`、`.upload-box.dragover`、`.badge-pending`、`.badge-confirmed`、`.badge-done`、`.badge-cancelled`。
+  - `README.md` 的 Make 欄位對照表補上 `id` 欄位說明。
