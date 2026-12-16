@@ -1,5 +1,24 @@
 # Changelog
 
+## v1.2.0 (2026-12-16) 店家登入介面與帳號密碼驗證
+
+### 1. 設定檔 (`assets/config.js`)
+- **改動內容**：新增 `cloudSyncWebhookUrl`（`https://hook.us2.make.com/gfcbtg99m71ivnkhxjzv9e7nme1mcljt`），讓 `admin.html` 在任何裝置都能直接連線至 Make 雙向同步情境，無需手動貼上長網址；帳號與密碼僅於 Make 端驗證，不寫入程式碼。
+
+### 2. 紀錄頁介面 (`admin.html`)
+- **改動內容**：
+  - 新增 `#loginCard` 店家登入卡片（`#loginUsername`、`#loginPassword`、`#loginBtn`、`#loginMessage`），以及頁首 `#logoutBtn` 登出按鈕。
+  - 將所有管理區塊包入 `#adminApp`（未登入前隱藏）。
+  - 移除手動輸入 Webhook URL 與 Secret 的欄位，改由登入帳號密碼進行驗證與同步。
+
+### 3. 登入驗證與同步邏輯 (`assets/admin.js`)
+- **改動內容**：
+  - 以 `nailBooking.adminAuth.v1` 於本機 `localStorage` 保存通過 Make 驗證的 `{ username, password }`。
+  - `callCloudSync()` 改以 `username`、`password` 與 `action` 透過 `FormData` 傳送給 Make；若 Make 回傳 `401`/`403` 或未回傳有效 JSON `records` 陣列，即判定為驗證失敗並阻止進入管理畫面。
+  - 支援頁面載入自動驗證（`initAuth()`）與點擊 `#logoutBtn` 登出清除本機憑證。
+
+---
+
 ## v1.1.0 (2026-12-16) 雲端紀錄雙向同步（Make + Google 試算表）
 
 ### 1. 紀錄頁介面 (`admin.html`、`assets/styles.css`)

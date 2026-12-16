@@ -678,46 +678,60 @@
     });
   }
 
-  // ---------- 雲端紀錄雙向同步（Make + Google 試算表） ----------
-  var CLOUD_KEY = "nailBooking.cloudSync.v1";
-  var cloudUrlInput = document.getElementById("cloudSyncUrl");
-  var cloudSecretInput = document.getElementById("cloudSyncSecret");
+  // ---------- 店家登入與雲端紀錄雙向同步（Make + Google 試算表） ----------
+  var AUTH_KEY = "nailBooking.adminAuth.v1";
+  var loginCard = document.getElementById("loginCard");
+  var adminApp = document.getElementById("adminApp");
+  var logoutBtn = document.getElementById("logoutBtn");
+  var loginForm = document.getElementById("loginForm");
+  var loginUsername = document.getElementById("loginUsername");
+  var loginPassword = document.getElementById("loginPassword");
+  var loginBtn = document.getElementById("loginBtn");
+  var loginMessage = document.getElementById("loginMessage");
   var cloudSyncNote = document.getElementById("cloudSyncNote");
 
-  function loadCloudConn() {
+  function showLoginMessage(text, kind) {
+    if (!loginMessage) return;
+    loginMessage.textContent = text;
+    loginMessage.className = "message show " + (kind || "error");
+  }
+
+  function loadAuth() {
     try {
-      var raw = localStorage.getItem(CLOUD_KEY);
-      if (!raw) return { url: "", secret: "" };
-      var saved = JSON.parse(raw);
-      if (cloudUrlInput) cloudUrlInput.value = saved.url || "";
-      if (cloudSecretInput) cloudSecretInput.value = saved.secret || "";
-      return { url: saved.url || "", secret: saved.secret || "" };
+      var raw = localStorage.getItem(AUTH_KEY);
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      return parsed && parsed.username && parsed.password ? parsed : null;
     } catch (e) {
-      return { url: "", secret: "" };
+      return null;
     }
   }
 
-  function saveCloudConn() {
-    var conn = {
-      url: cloudUrlInput ? cloudUrlInput.value.trim() : "",
-      secret: cloudSecretInput ? cloudSecretInput.value.trim() : ""
-    };
-    localStorage.setItem(CLOUD_KEY, JSON.stringify(conn));
-    return conn;
+  function saveAuth(creds) {
+    localStorage.setItem(AUTH_KEY, JSON.stringify({
+      username: creds.username,
+      password: creds.password
+    }));
   }
 
-  function getCloudConn() {
-    var url = cloudUrlInput ? cloudUrlInput.value.trim() : "";
-    var secret = cloudSecretInput ? cloudSecretInput.value.trim() : "";
-    if (url && secret) return { url: url, secret: secret };
-    return loadCloudConn();
+  function clearAuth() {
+    localStorage.removeItem(AUTH_KEY);
   }
 
-  async function callCloudSync(action, payload) {
-    var conn = getCloudConn();
-    if (!conn.url || !conn.secret) return null;
+  function setLoggedInUI(loggedIn) {
+    if (loginCard) loginCard.hidden = loggedIn;
+    if (adminApp) adminApp.hidden = !loggedIn;
+    if (logoutBtn) logoutBtn.hidden = !loggedIn;
+  }
+
+  async function callCloudSync(action, payload, overrideCreds) {
+    var url = config.cloudSyncWebhookUrl || "";
+    var creds = overrideCreds || loadAuth();
+    if (!url || !creds || !creds.username || !creds.password) return null;
+
     var body = new FormData();
-    body.append("secret", conn.secret);
+    body.append("username", creds.username);
+    body.append("password", creds.password);
     body.append("action", action);
     if (payload) {
       Object.keys(payload).forEach(function (k) {
@@ -726,16 +740,26 @@
         }
       });
     }
-    var res = await fetch(conn.url, { method: "POST", body: body });
+    var res = await fetch(url, { method: "POST", body: body });
+    if (res.status === 401 || res.status === 403) {
+      throw new Error("帳號或密碼錯誤");
+    }
     if (!res.ok) throw new Error("雲端同步回應 HTTP " + res.status);
     var text = await res.text();
-    if (!text) return { ok: true };
-    try { return JSON.parse(text); } catch (e) { return { ok: true, raw: text }; }
+    if (!text) return null;
+    try {
+      return JSON.parse(text);
+    } catch (e) {
+      // Make 若未設定 Fallback 回 401，驗證失敗時預設會回純文字 "Accepted"
+      if (action === "list") {
+        throw new Error("帳號或密碼錯誤（Make 驗證未通過）");
+      }
+      return { ok: true, raw: text };
+    }
   }
 
   function syncActionToCloud(action, payload, okMsg) {
-    var conn = getCloudConn();
-    if (!conn.url || !conn.secret) return;
+    if (!config.cloudSyncWebhookUrl || !loadAuth()) return;
     callCloudSync(action, payload).then(function () {
       if (okMsg) showMessage(okMsg, "ok");
     }).catch(function (err) {
@@ -743,63 +767,119 @@
     });
   }
 
-  async function pullFromCloud(silent) {
-    var conn = saveCloudConn();
-    if (!conn.url || !conn.secret) {
-      if (!silent) {
-        cloudSyncNote.textContent = "請先填寫 Make 同步 Webhook 網址與密鑰。";
-        showMessage("請先在下方「雲端紀錄雙向同步」設定 Webhook 網址與密鑰。", "info");
+  async function pullFromCloud(silent, overrideCreds) {
+    if (!config.cloudSyncWebhookUrl) {
+      if (!silent) showMessage("assets/config.js 尚未設定 cloudSyncWebhookUrl。", "info");
+      return false;
+    }
+    if (!silent && cloudSyncNote) cloudSyncNote.textContent = "正在從雲端載入紀錄…";
+
+    var data = await callCloudSync("list", {}, overrideCreds);
+    var list = Array.isArray(data) ? data : (data && Array.isArray(data.records) ? data.records : null);
+    if (!list) {
+      throw new Error("帳號或密碼錯誤，或 Make 未回傳 { \"records\": [...] }");
+    }
+
+    var localById = {};
+    NB.getRecords().forEach(function (r) {
+      if (r.id) localById[r.id] = r.image_data_url || "";
+    });
+
+    var merged = list.map(function (raw) {
+      var rec = normalizeRecord(raw);
+      if (!rec.image_data_url && localById[rec.id]) {
+        rec.image_data_url = localById[rec.id];
       }
-      return;
-    }
-    if (!silent) cloudSyncNote.textContent = "正在從雲端載入紀錄…";
-    try {
-      var data = await callCloudSync("list", {});
-      var list = Array.isArray(data) ? data : (data && Array.isArray(data.records) ? data.records : null);
-      if (!list) throw new Error("Make 回傳格式需為 { \"records\": [...] }");
-
-      var localById = {};
-      NB.getRecords().forEach(function (r) {
-        if (r.id) localById[r.id] = r.image_data_url || "";
-      });
-
-      var merged = list.map(function (raw) {
-        var rec = normalizeRecord(raw);
-        if (!rec.image_data_url && localById[rec.id]) {
-          rec.image_data_url = localById[rec.id];
-        }
-        return rec;
-      });
-      NB.saveRecords(merged);
-      renderRecords();
-      var msg = "已從雲端同步 " + merged.length + " 筆紀錄。";
-      if (cloudSyncNote) cloudSyncNote.textContent = msg;
-      if (!silent) showMessage(msg, "ok");
-    } catch (err) {
-      var errMsg = "雲端載入失敗：" + (err.message || "請確認 Make Webhook 網址、密鑰與情境已開啟。");
-      if (cloudSyncNote) cloudSyncNote.textContent = errMsg;
-      if (!silent) showMessage(errMsg, "error");
-    }
+      return rec;
+    });
+    NB.saveRecords(merged);
+    renderRecords();
+    var msg = "已從雲端同步 " + merged.length + " 筆紀錄。";
+    if (cloudSyncNote) cloudSyncNote.textContent = msg;
+    if (!silent) showMessage(msg, "ok");
+    return true;
   }
 
-  loadCloudConn();
-  if (document.getElementById("saveCloudSync")) {
-    document.getElementById("saveCloudSync").addEventListener("click", function () {
-      saveCloudConn();
-      cloudSyncNote.textContent = "雲端連線設定已儲存在這台裝置。";
+  if (loginForm) {
+    loginForm.addEventListener("submit", async function (e) {
+      e.preventDefault();
+      if (loginMessage) loginMessage.className = "message";
+      var username = loginUsername.value.trim();
+      var password = loginPassword.value;
+      if (!username || !password) {
+        showLoginMessage("請輸入帳號與密碼。", "error");
+        return;
+      }
+      if (!config.cloudSyncWebhookUrl) {
+        saveAuth({ username: username, password: password });
+        setLoggedInUI(true);
+        renderRecords();
+        return;
+      }
+      loginBtn.disabled = true;
+      loginBtn.textContent = "驗證中…";
+      try {
+        await pullFromCloud(true, { username: username, password: password });
+        saveAuth({ username: username, password: password });
+        setLoggedInUI(true);
+        showMessage("登入成功，已載入雲端紀錄。", "ok");
+      } catch (err) {
+        showLoginMessage(err.message || "登入失敗，請確認帳號密碼與 Make 情境狀態。", "error");
+      } finally {
+        loginBtn.disabled = false;
+        loginBtn.textContent = "登入";
+      }
     });
   }
+
+  if (logoutBtn) {
+    logoutBtn.addEventListener("click", function () {
+      clearAuth();
+      if (loginPassword) loginPassword.value = "";
+      if (loginMessage) loginMessage.className = "message";
+      setLoggedInUI(false);
+    });
+  }
+
   if (document.getElementById("pullCloudBtn")) {
     document.getElementById("pullCloudBtn").addEventListener("click", function () {
-      pullFromCloud(false);
+      pullFromCloud(false).catch(function (err) {
+        var errMsg = "雲端載入失敗：" + (err.message || "請確認 Make 情境狀態。");
+        if (cloudSyncNote) cloudSyncNote.textContent = errMsg;
+        showMessage(errMsg, "error");
+      });
     });
   }
   if (document.getElementById("pullCloudTop")) {
     document.getElementById("pullCloudTop").addEventListener("click", function () {
-      pullFromCloud(false);
+      pullFromCloud(false).catch(function (err) {
+        var errMsg = "雲端載入失敗：" + (err.message || "請確認 Make 情境狀態。");
+        if (cloudSyncNote) cloudSyncNote.textContent = errMsg;
+        showMessage(errMsg, "error");
+      });
     });
   }
 
-  renderRecords();
-  pullFromCloud(true);
+  // 初始化登入狀態
+  (async function initAuth() {
+    var saved = loadAuth();
+    if (!config.cloudSyncWebhookUrl) {
+      setLoggedInUI(true);
+      renderRecords();
+      return;
+    }
+    if (!saved) {
+      setLoggedInUI(false);
+      return;
+    }
+    try {
+      await pullFromCloud(true, saved);
+      setLoggedInUI(true);
+    } catch (err) {
+      clearAuth();
+      setLoggedInUI(false);
+      if (loginUsername && saved.username) loginUsername.value = saved.username;
+      showLoginMessage("登入憑證已失效或 Make 尚未啟用，請重新登入。", "error");
+    }
+  })();
 })();

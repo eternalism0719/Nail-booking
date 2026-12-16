@@ -12,7 +12,31 @@
     <header class="site">
       <h1 id="studioName">美甲工作室</h1>
       <p>預約紀錄（店家用）</p>
+      <div style="margin-top:8px">
+        <button type="button" id="logoutBtn" class="small" hidden>登出</button>
+      </div>
     </header>
+
+    <section class="card" id="loginCard" style="max-width:440px;margin:24px auto">
+      <h2>店家登入</h2>
+      <form id="loginForm">
+        <label class="field">
+          帳號
+          <input type="text" id="loginUsername" autocomplete="username" placeholder="請輸入帳號" required>
+        </label>
+        <label class="field">
+          密碼
+          <input type="password" id="loginPassword" autocomplete="current-password" placeholder="請輸入密碼" required>
+        </label>
+        <button type="submit" class="primary" id="loginBtn">登入</button>
+        <div class="message" id="loginMessage" role="status"></div>
+      </form>
+      <p class="note" style="margin-top:14px;margin-bottom:0">
+        帳號與密碼會送往 Make 端驗證，不會寫入網站原始碼。登入成功後會記住在這台裝置。
+      </p>
+    </section>
+
+    <div id="adminApp" hidden>
 
     <div class="card">
       <div class="stats">
@@ -142,21 +166,13 @@
     <section class="card">
       <h2>雲端紀錄雙向同步（Google 試算表）</h2>
       <p class="note">
-        設定好之後，打開這頁會自動從 Google 試算表拉取最新預約；
-        在上方更改狀態、刪除或手動新增紀錄時，也會同步寫回試算表。
-        Webhook 網址與密鑰只存在這台裝置的瀏覽器，不會上傳到 GitHub。
+        登入後會自動從 Google 試算表拉取最新預約；
+        在上方更改狀態、刪除或手動新增紀錄時，也會自動同步寫回試算表。
+        Webhook 網址已設定於 <code>assets/config.js</code>（<code>cloudSyncWebhookUrl</code>），
+        換新裝置時只要輸入帳號密碼登入即可使用。
       </p>
-      <div class="inline-form">
-        <label>Make 同步 Webhook 網址
-          <input type="url" id="cloudSyncUrl" placeholder="https://hook.us2.make.com/...">
-        </label>
-        <label>同步密鑰（Secret）
-          <input type="password" id="cloudSyncSecret" placeholder="自訂密碼" autocomplete="off">
-        </label>
-      </div>
-      <div class="toolbar" style="margin-top:14px;margin-bottom:0">
-        <button type="button" id="saveCloudSync">儲存雲端連線</button>
-        <button type="button" id="pullCloudBtn">從雲端載入紀錄</button>
+      <div class="toolbar" style="margin-bottom:0">
+        <button type="button" id="pullCloudBtn">重新從雲端載入紀錄</button>
       </div>
       <p class="note" id="cloudSyncNote"></p>
     </section>
@@ -182,6 +198,7 @@
       </div>
       <div class="message" id="makeMessage" role="status"></div>
     </section>
+    </div>
 
     <footer class="site">
       <p><a href="index.html">回到預約表單</a></p>

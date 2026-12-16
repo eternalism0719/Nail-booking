@@ -52,5 +52,9 @@ window.NAIL_BOOKING_CONFIG = {
 
   // 選填：遠端關閉日期來源（回傳 JSON 陣列或 { "closedDates": [...] } 的網址）
   // 例如 Make 另一個 webhook 或公開的 JSON。留空就只讀 closed-dates.json。
-  remoteClosedDatesUrl: ""
+  remoteClosedDatesUrl: "",
+
+  // admin.html 雲端雙向同步與登入驗證用的 Make Custom webhook 網址。
+  // 帳號與密碼會在 Make 端驗證，不會寫在這個檔案裡。
+  cloudSyncWebhookUrl: "https://hook.us2.make.com/gfcbtg99m71ivnkhxjzv9e7nme1mcljt"
 };
