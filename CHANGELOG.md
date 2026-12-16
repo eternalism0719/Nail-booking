@@ -1,5 +1,22 @@
 # Changelog
 
+## v1.7.1 (2026-12-16) 修正店名開頭多餘字元與移除管理頁登出按鈕
+
+- **問題**：
+  1. 店名多打了開頭字元 `I`，原本顯示為 `Iイツコ’s nail`。
+  2. 管理頁標題列仍保留 `ログアウト / Log out` 按鈕。
+- **改動內容**：
+  1. 將所有頁面與設定檔中的店名修正為 `イツコ’s nail`。
+  2. 移除管理頁的 `ログアウト / Log out` 按鈕與對應前端事件處理。
+- **改動程式碼**：
+  - `assets/config.js`：`studioName` 由 `"Iイツコ’s nail"` 改為 `"イツコ’s nail"`
+  - `index.html`：`<title>`、`<meta name="description">` 與 `<h1 id="studioName">` 改為 `イツコ’s nail`
+  - `admin.html`：`<title>` 與 `<h1 id="studioName">` 改為 `イツコ’s nail`，並移除 `#logoutBtn` 按鈕區塊
+  - `assets/form.js`：`studioName` fallback 與 `document.title` fallback 改為 `"イツコ’s nail"`
+  - `assets/admin.js`：`studioName` fallback 改為 `"イツコ’s nail"`，並移除 `logoutBtn` 參考、`setLoggedInUI` 控制與點擊事件監聽
+
+---
+
 ## v1.7.0 (2026-12-16) 更名為「Iイツコ’s nail」並改為全日文介面＋英文小字註解
 
 ### 1. 店名與服務選項 (`assets/config.js`)

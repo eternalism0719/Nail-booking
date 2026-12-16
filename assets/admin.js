@@ -56,7 +56,7 @@
     revBreakdown: document.getElementById("revBreakdown")
   };
 
-  document.getElementById("studioName").textContent = config.studioName || "Iイツコ’s nail";
+  document.getElementById("studioName").textContent = config.studioName || "イツコ’s nail";
 
   function showMessage(text, kind) {
     els.message.textContent = text;
@@ -1064,7 +1064,6 @@
   var AUTH_KEY = "nailBooking.adminAuth.v1";
   var loginCard = document.getElementById("loginCard");
   var adminApp = document.getElementById("adminApp");
-  var logoutBtn = document.getElementById("logoutBtn");
   var loginForm = document.getElementById("loginForm");
   var loginUsername = document.getElementById("loginUsername");
   var loginPassword = document.getElementById("loginPassword");
@@ -1102,7 +1101,6 @@
   function setLoggedInUI(loggedIn) {
     if (loginCard) loginCard.hidden = loggedIn;
     if (adminApp) adminApp.hidden = !loggedIn;
-    if (logoutBtn) logoutBtn.hidden = !loggedIn;
   }
 
   async function callCloudSync(action, payload, overrideCreds) {
@@ -1220,15 +1218,6 @@
         loginBtn.disabled = false;
         loginBtn.textContent = "ログイン / Log in";
       }
-    });
-  }
-
-  if (logoutBtn) {
-    logoutBtn.addEventListener("click", function () {
-      clearAuth();
-      if (loginPassword) loginPassword.value = "";
-      if (loginMessage) loginMessage.className = "message";
-      setLoggedInUI(false);
     });
   }
 

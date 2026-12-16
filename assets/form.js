@@ -67,9 +67,9 @@
     "未定": "Undecided"
   };
 
-  document.getElementById("studioName").textContent = config.studioName || "Iイツコ’s nail";
+  document.getElementById("studioName").textContent = config.studioName || "イツコ’s nail";
   document.getElementById("studioSubtitle").textContent = config.studioSubtitle || "ご予約フォーム / Booking Form";
-  document.title = (config.studioName || "Iイツコ’s nail") + "｜ご予約フォーム";
+  document.title = (config.studioName || "イツコ’s nail") + "｜ご予約フォーム";
 
   (config.services || []).forEach(function (service, i) {
     var label = document.createElement("label");

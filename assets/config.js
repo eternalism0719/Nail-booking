@@ -3,7 +3,7 @@
 // ============================================================
 window.NAIL_BOOKING_CONFIG = {
   // 工作室名稱（顯示在表單頁上方）
-  studioName: "Iイツコ’s nail",
+  studioName: "イツコ’s nail",
   studioSubtitle: "ご予約フォーム / Booking Form",
 
   // Make 的 Custom webhook 網址。
